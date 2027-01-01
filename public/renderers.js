@@ -607,3 +607,345 @@ export class ImpostorRenderer {
     }
   }
 }
+
+// Cached world country polygons loader (shared between TV & Phone mirrors)
+let worldDataPromise = null;
+let worldDataCache = null;
+
+export function loadWorldCountries(prefix = '') {
+  if (worldDataCache) return Promise.resolve(worldDataCache);
+  if (!worldDataPromise) {
+    worldDataPromise = fetch(`${prefix}/data/world-countries.json`)
+      .then(r => r.json())
+      .then(list => {
+        worldDataCache = list;
+        return list;
+      })
+      .catch(() => []);
+  }
+  return worldDataPromise;
+}
+
+function heatFill(entry) {
+  if (entry.exact) return PRIMARY;
+  const h = entry.heat || 0;
+  // Strict 3-color heat ramp: muted white (far) -> pure white (mid) -> electric vermilion #FF4D1A (hot)
+  if (h >= 0.55) {
+    const t = Math.min(1, (h - 0.55) / 0.4);
+    const r = 255;
+    const g = Math.round(255 - t * (255 - 77));
+    const b = Math.round(255 - t * (255 - 26));
+    return `rgb(${r},${g},${b})`;
+  }
+  const alpha = (0.34 + (h / 0.55) * 0.62).toFixed(2);
+  return `rgba(255,255,255,${alpha})`;
+}
+
+export class GlobleRenderer {
+  constructor(canvas, { isMini = false, basePrefix = '' } = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.isMini = isMini;
+    this.curLon = 12;
+    this.curLat = 22;
+    this.countries = worldDataCache || [];
+    loadWorldCountries(basePrefix).then(list => { this.countries = list; });
+  }
+
+  ingestEvents(events = [], audio = null) {
+    for (const ev of events) {
+      if (ev.type === 'guess') audio?.hit(Math.round((ev.heat || 0) * 8) + 1);
+      else if (ev.type === 'solved') audio?.powerup();
+      else if (ev.type === 'win') audio?.win();
+    }
+  }
+
+  draw(snap, dt = 0.016) {
+    const ctx = this.ctx;
+    const W = 1000, H = 600;
+    if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
+
+    ctx.fillStyle = BLACK;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#111114';
+    roundRect(ctx, 12, 12, W - 24, H - 24, 34);
+    ctx.fill();
+
+    if (!snap) return;
+
+    // Top round + timer pill
+    if (!this.isMini) {
+      ctx.fillStyle = SURFACE2;
+      roundRect(ctx, W / 2 - 118, 24, 236, 34, 17); ctx.fill();
+      ctx.font = `600 14px ${FONT}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = WHITE;
+      const modeTag = snap.mode === 'shape' ? 'Worldle' : 'Globle';
+      ctx.fillText(`${modeTag}  ·  ${snap.round}/${snap.totalRounds}  ·  ${snap.timeLeft}s`, W / 2, 41);
+    }
+
+    if (snap.mode === 'shape' && snap.phase === 'playing') {
+      this.drawSilhouetteMode(ctx, W, H, snap);
+    } else {
+      this.drawGlobeMode(ctx, W, H, snap, dt);
+    }
+
+    // Answer reveal pill at round end
+    if (snap.secretName && !this.isMini) {
+      const label = snap.roundWinner ? `${snap.secretName}  ·  ${snap.roundWinner}` : snap.secretName;
+      ctx.font = `700 20px ${FONT}`;
+      const tw = Math.max(180, ctx.measureText(label).width + 44);
+      ctx.fillStyle = PRIMARY;
+      roundRect(ctx, W / 2 - tw / 2, H - 72, tw, 44, 22); ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = WHITE;
+      ctx.fillText(label, W / 2, H - 49);
+    } else if (snap.lastGuess && !this.isMini) {
+      const g = snap.lastGuess;
+      const txt = g.exact
+        ? `${g.name}  ★`
+        : `${g.byName}: ${g.name}  ·  ${g.distKm.toLocaleString()} km ${g.arrow}  ·  ${g.proximity}%`;
+      ctx.font = `600 15px ${FONT}`;
+      const tw = Math.max(220, ctx.measureText(txt).width + 38);
+      ctx.fillStyle = SURFACE2;
+      roundRect(ctx, W / 2 - tw / 2, H - 64, tw, 38, 19); ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = WHITE;
+      ctx.fillText(txt, W / 2, H - 44);
+    }
+
+    // Side HUD pills on TV (left: players, right: closest guesses)
+    if (!this.isMini) {
+      this.drawSidePills(ctx, W, H, snap);
+    }
+  }
+
+  drawSidePills(ctx, W, H, snap) {
+    // Left: players
+    const players = [...(snap.players || [])].sort((a, b) => b.score - a.score);
+    players.slice(0, 5).forEach((p, i) => {
+      const y = 92 + i * 54;
+      ctx.fillStyle = SURFACE;
+      roundRect(ctx, 28, y, 188, 44, 22); ctx.fill();
+      ctx.fillStyle = p.solved ? PRIMARY : WHITE;
+      ctx.beginPath(); ctx.arc(48, y + 22, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = `600 13px ${FONT}`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = WHITE;
+      ctx.fillText(p.name.slice(0, 10), 61, y + 16);
+      ctx.font = `500 11px ${FONT}`;
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      const sub = p.bestDistKm === null ? '—' : p.bestDistKm === 0 ? 'Solved' : `${p.bestDistKm.toLocaleString()} km`;
+      ctx.fillText(sub, 61, y + 32);
+      ctx.textAlign = 'right';
+      ctx.font = `700 14px ${FONT}`;
+      ctx.fillStyle = p.score > 0 ? PRIMARY : 'rgba(255,255,255,0.6)';
+      ctx.fillText(String(p.score), 202, y + 22);
+    });
+
+    // Right: closest guesses
+    const closest = [...(snap.guessed || [])].sort((a, b) => a.distKm - b.distKm).slice(0, 6);
+    closest.forEach((g, i) => {
+      const y = 92 + i * 50;
+      ctx.fillStyle = g.exact ? PRIMARY : SURFACE;
+      roundRect(ctx, W - 226, y, 198, 40, 20); ctx.fill();
+      ctx.fillStyle = g.exact ? WHITE : heatFill(g);
+      ctx.beginPath(); ctx.arc(W - 208, y + 20, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = `600 12.5px ${FONT}`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = WHITE;
+      ctx.fillText(g.name.slice(0, 11), W - 196, y + 20);
+      ctx.textAlign = 'right';
+      ctx.font = `600 11.5px ${FONT}`;
+      ctx.fillStyle = g.exact ? WHITE : 'rgba(255,255,255,0.65)';
+      ctx.fillText(g.exact ? '★' : `${g.distKm.toLocaleString()} ${g.arrow}`, W - 40, y + 20);
+    });
+  }
+
+  drawSilhouetteMode(ctx, W, H, snap) {
+    const target = this.countries.find(c => c.id === snap.shapeId);
+    if (!target || !target.p?.length) return;
+
+    // Pick mainland + significant rings (ignore far-flung tiny islands for silhouette clarity)
+    const cosLat = Math.max(0.25, Math.cos((target.lat * Math.PI) / 180));
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const rings = target.p;
+    for (const ring of rings) {
+      for (const [lon, lat] of ring) {
+        // Keep points reasonably near country centroid to avoid antimeridian wrap distortion
+        let dLon = lon - target.lon;
+        if (dLon > 180) dLon -= 360;
+        if (dLon < -180) dLon += 360;
+        if (Math.abs(dLon) > 45 && rings.length > 1) continue;
+        const x = dLon * cosLat;
+        const y = -(lat - target.lat);
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+    const spanX = Math.max(0.5, maxX - minX);
+    const spanY = Math.max(0.5, maxY - minY);
+    const boxSize = this.isMini ? 360 : 340;
+    const scale = boxSize / Math.max(spanX, spanY);
+    const cx = W / 2;
+    const cy = H / 2 - (this.isMini ? 0 : 8);
+
+    // Subtle circular backdrop behind silhouette
+    ctx.fillStyle = '#0B0B0F';
+    ctx.beginPath(); ctx.arc(cx, cy, this.isMini ? 240 : 215, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = PRIMARY;
+    ctx.strokeStyle = WHITE;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    for (const ring of rings) {
+      let skip = false;
+      ctx.beginPath();
+      ring.forEach(([lon, lat], idx) => {
+        let dLon = lon - target.lon;
+        if (dLon > 180) dLon -= 360;
+        if (dLon < -180) dLon += 360;
+        if (Math.abs(dLon) > 45 && rings.length > 1) { skip = true; return; }
+        const px = cx + (dLon * cosLat - (minX + maxX) / 2) * scale;
+        const py = cy + (-(lat - target.lat) - (minY + maxY) / 2) * scale;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      if (!skip) { ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    }
+  }
+
+  drawGlobeMode(ctx, W, H, snap, dt) {
+    // Smoothly rotate 3D globe toward focus point (or gentle idle spin before first guess)
+    if (!snap.guessed?.length && snap.phase === 'playing') {
+      this.curLon = ((this.curLon + 10 * dt + 540) % 360) - 180;
+      this.curLat += (20 - this.curLat) * Math.min(1, dt * 3);
+    } else {
+      let dLon = (snap.focusLon ?? 10) - this.curLon;
+      if (dLon > 180) dLon -= 360;
+      if (dLon < -180) dLon += 360;
+      const lerp = 1 - Math.exp(-5.2 * dt);
+      this.curLon = ((this.curLon + dLon * lerp + 540) % 360) - 180;
+      this.curLat += ((snap.focusLat ?? 20) - this.curLat) * lerp;
+    }
+
+    const cx = W / 2;
+    const cy = this.isMini ? H / 2 : H / 2 - 4;
+    const R = this.isMini ? 250 : 216;
+    const rad = Math.PI / 180;
+    const lam0 = this.curLon * rad;
+    const phi0 = this.curLat * rad;
+    const sinPhi0 = Math.sin(phi0);
+    const cosPhi0 = Math.cos(phi0);
+
+    const project = (lonDeg, latDeg) => {
+      const lam = lonDeg * rad;
+      const phi = latDeg * rad;
+      const sinPhi = Math.sin(phi), cosPhi = Math.cos(phi);
+      const dLam = lam - lam0;
+      const cosC = sinPhi0 * sinPhi + cosPhi0 * cosPhi * Math.cos(dLam);
+      const x = cx + R * cosPhi * Math.sin(dLam);
+      const y = cy - R * (cosPhi0 * sinPhi - sinPhi0 * cosPhi * Math.cos(dLam));
+      return { x, y, cosC };
+    };
+
+    ctx.save();
+    // Clip to 3D sphere
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = '#0B0B0F';
+    ctx.fill();
+    ctx.clip();
+
+    // Subtle graticule lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    for (let lat = -60; lat <= 60; lat += 30) {
+      ctx.beginPath();
+      let started = false;
+      for (let lon = -180; lon <= 180; lon += 6) {
+        const pt = project(lon, lat);
+        if (pt.cosC > 0) {
+          if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+          else ctx.lineTo(pt.x, pt.y);
+        } else started = false;
+      }
+      ctx.stroke();
+    }
+    for (let lon = -180; lon < 180; lon += 30) {
+      ctx.beginPath();
+      let started = false;
+      for (let lat = -84; lat <= 84; lat += 6) {
+        const pt = project(lon, lat);
+        if (pt.cosC > 0) {
+          if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+          else ctx.lineTo(pt.x, pt.y);
+        } else started = false;
+      }
+      ctx.stroke();
+    }
+
+    // Build lookup of guessed countries
+    const guessedById = new Map((snap.guessed || []).map(g => [g.id, g]));
+
+    // Draw all visible country polygons
+    for (const country of this.countries) {
+      const g = guessedById.get(country.id);
+      const fill = g ? heatFill(g) : '#1D1D25';
+      const stroke = g?.exact ? WHITE : '#0B0B0F';
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = g?.exact ? 2 : 0.9;
+
+      for (const ring of country.p) {
+        // Quick visibility test on ring
+        let anyVisible = false;
+        const pts = [];
+        for (let i = 0; i < ring.length; i++) {
+          const p = project(ring[i][0], ring[i][1]);
+          if (p.cosC > -0.05) anyVisible = true;
+          pts.push(p);
+        }
+        if (!anyVisible) continue;
+
+        ctx.beginPath();
+        let moved = false;
+        for (let i = 0; i < pts.length; i++) {
+          let { x, y, cosC } = pts[i];
+          if (cosC < 0) {
+            // Clamp back-hemisphere vertex to sphere rim so large polygons don't fold across globe
+            const dx = x - cx, dy = y - cy;
+            const d = Math.hypot(dx, dy) || 1;
+            x = cx + (dx / d) * R;
+            y = cy + (dy / d) * R;
+          }
+          if (!moved) { ctx.moveTo(x, y); moved = true; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Pin marker on last guessed country
+    if (snap.lastGuess) {
+      const pin = project(snap.lastGuess.lon, snap.lastGuess.lat);
+      if (pin.cosC > 0) {
+        ctx.fillStyle = snap.lastGuess.exact ? WHITE : PRIMARY;
+        ctx.beginPath(); ctx.arc(pin.x, pin.y, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = BLACK;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Clean rim outline around 3D sphere
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}

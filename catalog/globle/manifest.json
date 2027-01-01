@@ -1,0 +1,16 @@
+{
+  "id": "globle",
+  "name": "Globle",
+  "tagline": "Geo",
+  "description": "1–6",
+  "category": "Geo",
+  "players": "1–6",
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "version": "1.0",
+  "size": "118 KB",
+  "accent": "#FF4D1A",
+  "accent2": "#FFFFFF",
+  "icon": "globle",
+  "defaultInstalled": true
+}

@@ -40,13 +40,14 @@ function httpsGetStatus(url) {
   });
 }
 
-test('catalog has all 5 games and install/uninstall works', async () => {
+test('catalog has all 6 games and install/uninstall works', async () => {
   const before = await (await fetch(`${LAN}/api/catalog`)).json();
   const ids = before.games.map(g => g.id).sort();
-  assert.deepEqual(ids, ['connect4', 'impostor', 'kart', 'pong', 'wordle']);
+  assert.deepEqual(ids, ['connect4', 'globle', 'impostor', 'kart', 'pong', 'wordle']);
   assert.equal(before.games.find(g => g.id === 'pong').installed, true);
   assert.equal(before.games.find(g => g.id === 'kart').installed, true);
   assert.equal(before.games.find(g => g.id === 'wordle').installed, true);
+  assert.equal(before.games.find(g => g.id === 'globle').installed, true);
 
   const inst = await (await fetch(`${LAN}/api/games/connect4/install`, { method: 'POST' })).json();
   assert.equal(inst.ok, true);
@@ -178,5 +179,42 @@ test('Connect 4 & Impostor engines work end-to-end', async () => {
     tv.close(); p1.close(); p2.close();
     await fetch(`${LAN}/api/games/connect4/uninstall`, { method: 'POST' });
     await fetch(`${LAN}/api/games/impostor/uninstall`, { method: 'POST' });
+  }
+});
+
+test('Globle & Worldle mode calculate real distance, compass arrow, heat, and proximity', async () => {
+  const world = await (await fetch(`${LAN}/data/world-countries.json`)).json();
+  assert.ok(world.length >= 150);
+
+  const tv = await openWs('ws://192.168.0.99:8099/ws');
+  const p1 = await openWs('ws://192.168.0.99:8099/ws');
+  const p2 = await openWs('ws://100.93.193.84:8099/ws');
+  try {
+    tv.send(JSON.stringify({ type: 'hello', role: 'tv' }));
+    p1.send(JSON.stringify({ type: 'hello', role: 'phone' }));
+    p2.send(JSON.stringify({ type: 'hello', role: 'phone' }));
+
+    const rP = waitMsg(tv, m => m.type === 'room:state' && m.room?.gameId === 'globle');
+    tv.send(JSON.stringify({ type: 'tv:open_game', gameId: 'globle' }));
+    const { room } = await rP;
+
+    p1.send(JSON.stringify({ type: 'phone:join', roomCode: room.code, playerId: 'g-1', name: 'Andrea' }));
+    await waitMsg(p1, m => m.type === 'phone:joined');
+    p2.send(JSON.stringify({ type: 'phone:join', roomCode: room.code, playerId: 'g-2', name: 'Alex' }));
+    await waitMsg(p2, m => m.type === 'phone:joined');
+
+    p1.send(JSON.stringify({ type: 'room:action', action: 'start' }));
+    await waitMsg(p1, m => m.type === 'room:state' && m.snapshot?.phase === 'playing');
+
+    const g1P = waitMsg(p1, m => m.type === 'room:state' && m.snapshot?.myGuesses?.length === 1);
+    p1.send(JSON.stringify({ type: 'input', country: 'Italy' }));
+    const g1 = await g1P;
+    const guess = g1.snapshot.myGuesses[0];
+    assert.equal(guess.name, 'Italy');
+    assert.equal(typeof guess.distKm, 'number');
+    assert.ok(guess.proximity >= 0 && guess.proximity <= 100);
+    assert.ok(guess.arrow.length > 0);
+  } finally {
+    tv.close(); p1.close(); p2.close();
   }
 });

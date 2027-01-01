@@ -1,5 +1,5 @@
 import { ArcadeAudio } from './sound.js';
-import { PongRenderer, KartRenderer, WordleRenderer, Connect4Renderer, ImpostorRenderer } from './renderers.js';
+import { PongRenderer, KartRenderer, WordleRenderer, Connect4Renderer, ImpostorRenderer, GlobleRenderer } from './renderers.js';
 
 const $ = id => document.getElementById(id);
 const audio = new ArcadeAudio();
@@ -40,7 +40,19 @@ function escapeHtml(s) {
 
 function gameArtSvg(id) {
   if (id === 'pong') {
+    if (id === 'globle') {
     return `<svg viewBox="0 0 320 200">
+      <rect width="320" height="200" fill="#0A0A0C"/>
+      <circle cx="160" cy="100" r="68" fill="#14141A" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
+      <ellipse cx="160" cy="100" rx="34" ry="68" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <line x1="92" y1="100" x2="228" y2="100" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <path d="M126 68 Q144 58 158 72 L152 94 Q134 96 124 84 Z" fill="#FFFFFF"/>
+      <path d="M158 84 Q178 78 192 92 L184 120 Q166 124 156 108 Z" fill="#FF4D1A"/>
+      <path d="M124 112 Q138 106 146 120 L140 140 Q126 138 122 126 Z" fill="rgba(255,255,255,.35)"/>
+      <circle cx="174" cy="100" r="5" fill="#FFFFFF"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 320 200">
       <rect width="320" height="200" fill="#0A0A0C"/>
       <circle cx="160" cy="40" r="2.5" fill="rgba(255,255,255,.16)"/>
       <circle cx="160" cy="70" r="2.5" fill="rgba(255,255,255,.16)"/>
@@ -55,7 +67,19 @@ function gameArtSvg(id) {
     </svg>`;
   }
   if (id === 'kart') {
+    if (id === 'globle') {
     return `<svg viewBox="0 0 320 200">
+      <rect width="320" height="200" fill="#0A0A0C"/>
+      <circle cx="160" cy="100" r="68" fill="#14141A" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
+      <ellipse cx="160" cy="100" rx="34" ry="68" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <line x1="92" y1="100" x2="228" y2="100" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <path d="M126 68 Q144 58 158 72 L152 94 Q134 96 124 84 Z" fill="#FFFFFF"/>
+      <path d="M158 84 Q178 78 192 92 L184 120 Q166 124 156 108 Z" fill="#FF4D1A"/>
+      <path d="M124 112 Q138 106 146 120 L140 140 Q126 138 122 126 Z" fill="rgba(255,255,255,.35)"/>
+      <circle cx="174" cy="100" r="5" fill="#FFFFFF"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 320 200">
       <rect width="320" height="200" fill="#0A0A0C"/>
       <rect x="44" y="34" width="232" height="132" rx="60" fill="none" stroke="#1E1E24" stroke-width="34"/>
       <rect x="44" y="34" width="232" height="132" rx="60" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="2" stroke-dasharray="8 10"/>
@@ -69,7 +93,19 @@ function gameArtSvg(id) {
     </svg>`;
   }
   if (id === 'wordle') {
+    if (id === 'globle') {
     return `<svg viewBox="0 0 320 200">
+      <rect width="320" height="200" fill="#0A0A0C"/>
+      <circle cx="160" cy="100" r="68" fill="#14141A" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
+      <ellipse cx="160" cy="100" rx="34" ry="68" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <line x1="92" y1="100" x2="228" y2="100" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <path d="M126 68 Q144 58 158 72 L152 94 Q134 96 124 84 Z" fill="#FFFFFF"/>
+      <path d="M158 84 Q178 78 192 92 L184 120 Q166 124 156 108 Z" fill="#FF4D1A"/>
+      <path d="M124 112 Q138 106 146 120 L140 140 Q126 138 122 126 Z" fill="rgba(255,255,255,.35)"/>
+      <circle cx="174" cy="100" r="5" fill="#FFFFFF"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 320 200">
       <rect width="320" height="200" fill="#0A0A0C"/>
       <g transform="translate(52,32)">
         <rect x="0" y="0" width="38" height="38" rx="12" fill="#1E1E24"/>
@@ -91,7 +127,19 @@ function gameArtSvg(id) {
     </svg>`;
   }
   if (id === 'connect4') {
+    if (id === 'globle') {
     return `<svg viewBox="0 0 320 200">
+      <rect width="320" height="200" fill="#0A0A0C"/>
+      <circle cx="160" cy="100" r="68" fill="#14141A" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
+      <ellipse cx="160" cy="100" rx="34" ry="68" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <line x1="92" y1="100" x2="228" y2="100" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <path d="M126 68 Q144 58 158 72 L152 94 Q134 96 124 84 Z" fill="#FFFFFF"/>
+      <path d="M158 84 Q178 78 192 92 L184 120 Q166 124 156 108 Z" fill="#FF4D1A"/>
+      <path d="M124 112 Q138 106 146 120 L140 140 Q126 138 122 126 Z" fill="rgba(255,255,255,.35)"/>
+      <circle cx="174" cy="100" r="5" fill="#FFFFFF"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 320 200">
       <rect width="320" height="200" fill="#0A0A0C"/>
       <rect x="64" y="24" width="192" height="152" rx="24" fill="#18181E"/>
       <circle cx="96" cy="144" r="14" fill="#FF4D1A"/>
@@ -106,6 +154,18 @@ function gameArtSvg(id) {
       <circle cx="96" cy="60" r="14" fill="#0A0A0C"/>
       <circle cx="138" cy="60" r="14" fill="#0A0A0C"/>
       <circle cx="222" cy="60" r="14" fill="#0A0A0C"/>
+    </svg>`;
+  }
+  if (id === 'globle') {
+    return `<svg viewBox="0 0 320 200">
+      <rect width="320" height="200" fill="#0A0A0C"/>
+      <circle cx="160" cy="100" r="68" fill="#14141A" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
+      <ellipse cx="160" cy="100" rx="34" ry="68" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <line x1="92" y1="100" x2="228" y2="100" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <path d="M126 68 Q144 58 158 72 L152 94 Q134 96 124 84 Z" fill="#FFFFFF"/>
+      <path d="M158 84 Q178 78 192 92 L184 120 Q166 124 156 108 Z" fill="#FF4D1A"/>
+      <path d="M124 112 Q138 106 146 120 L140 140 Q126 138 122 126 Z" fill="rgba(255,255,255,.35)"/>
+      <circle cx="174" cy="100" r="5" fill="#FFFFFF"/>
     </svg>`;
   }
   return `<svg viewBox="0 0 320 200">
@@ -157,7 +217,7 @@ function renderHub() {
   }
 
   const row = document.createElement('div');
-  row.className = 'games-row' + (list.length > 3 ? ' five' : '');
+  row.className = 'games-row' + (list.length > 4 ? ' grid6' : list.length === 4 ? ' four' : '');
   for (const g of list) {
     const card = document.createElement('div');
     card.className = 'game-card';
@@ -238,6 +298,7 @@ function ensureRenderer(gameId) {
   else if (gameId === 'wordle' && !(renderer instanceof WordleRenderer)) renderer = new WordleRenderer(canvas);
   else if (gameId === 'connect4' && !(renderer instanceof Connect4Renderer)) renderer = new Connect4Renderer(canvas);
   else if (gameId === 'impostor' && !(renderer instanceof ImpostorRenderer)) renderer = new ImpostorRenderer(canvas);
+  else if (gameId === 'globle' && !(renderer instanceof GlobleRenderer)) renderer = new GlobleRenderer(canvas);
 }
 
 async function loadQr(roomCode) {
@@ -327,6 +388,11 @@ function renderRoomOverlay() {
     } else if (currentRoom.gameId === 'impostor') {
       $('dock-speed-label').textContent = `${s.clueTime || 90}s`;
       addSetting(setEl, 'Timer', `${s.clueTime || 90}s`, false, () => sendAction('settings', { clueTime: s.clueTime === 60 ? 90 : s.clueTime === 90 ? 120 : 60 }));
+    } else if (currentRoom.gameId === 'globle') {
+      $('dock-speed-label').textContent = s.mode === 'shape' ? 'Worldle' : 'Globle';
+      addSetting(setEl, 'Mode', s.mode === 'shape' ? 'Worldle' : 'Globle', s.mode === 'shape', () => sendAction('settings', { mode: s.mode === 'shape' ? 'globe' : 'shape' }));
+      addSetting(setEl, 'Rounds', String(s.rounds || 3), false, () => sendAction('settings', { rounds: s.rounds === 1 ? 3 : s.rounds === 3 ? 5 : 1 }));
+      addSetting(setEl, 'Time', `${s.timeLimit || 120}s`, false, () => sendAction('settings', { timeLimit: s.timeLimit === 90 ? 120 : s.timeLimit === 120 ? 180 : 90 }));
     }
 
     const els = getFocusableElements();
@@ -346,6 +412,9 @@ function renderRoomOverlay() {
     } else if (currentRoom.gameId === 'wordle') {
       $('winner-heading').textContent = currentSnapshot.winner || 'Done';
       $('winner-detail').textContent = currentSnapshot.secret ? `Word: ${currentSnapshot.secret}` : '';
+    } else if (currentRoom.gameId === 'globle') {
+      $('winner-heading').textContent = currentSnapshot.winner || 'Done';
+      $('winner-detail').textContent = currentSnapshot.secretName || '';
     } else {
       $('winner-heading').textContent = currentSnapshot.winner || 'Winner';
       $('winner-detail').textContent = '';
@@ -391,6 +460,7 @@ function handleElementActivate(el) {
     else if (gid === 'wordle') sendAction('settings', { rounds: s.rounds === 1 ? 3 : s.rounds === 3 ? 5 : 1 });
     else if (gid === 'connect4') { const o = ['chill', 'classic', 'pro']; sendAction('settings', { aiLevel: o[(o.indexOf(s.aiLevel) + 1) % 3] }); }
     else if (gid === 'impostor') sendAction('settings', { clueTime: s.clueTime === 60 ? 90 : s.clueTime === 90 ? 120 : 60 });
+    else if (gid === 'globle') sendAction('settings', { mode: s.mode === 'shape' ? 'globe' : 'shape' });
   }
 }
 
@@ -426,6 +496,11 @@ function handleTvKey(key) {
       if (key === 'LEFT' || key === 'ArrowLeft') c4Cursor = (c4Cursor + 6) % 7;
       else if (key === 'RIGHT' || key === 'ArrowRight') c4Cursor = (c4Cursor + 1) % 7;
       else if (key === 'OK' || key === 'Enter') ws?.send(JSON.stringify({ type: 'input', col: c4Cursor }));
+    } else if (gid === 'globle') {
+      if (key === 'LEFT' || key === 'ArrowLeft') ws?.send(JSON.stringify({ type: 'input', spinLon: -18 }));
+      else if (key === 'RIGHT' || key === 'ArrowRight') ws?.send(JSON.stringify({ type: 'input', spinLon: 18 }));
+      else if (key === 'UP' || key === 'ArrowUp') ws?.send(JSON.stringify({ type: 'input', spinLat: 14 }));
+      else if (key === 'DOWN' || key === 'ArrowDown') ws?.send(JSON.stringify({ type: 'input', spinLat: -14 }));
     }
     return;
   }

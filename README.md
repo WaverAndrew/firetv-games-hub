@@ -26,6 +26,11 @@ Built with a strict 3-color design system (**Black `#0A0A0C`**, **White `#FFFFFF
 |---|---|
 | ![Kart Live](screenshots/06-kart-live.png) | ![Wordle Live](screenshots/07-wordle-live.png) |
 
+### Globle (3D Spinning Globe) & Worldle (Country Silhouette)
+| 3D Orthographic Globle | Worldle Country Silhouette |
+|---|---|
+| ![Globle 3D Live](screenshots/08-globle-3d-live.png) | ![Worldle Silhouette Live](screenshots/09-worldle-shape-live.png) |
+
 ---
 
 ## Games Included
@@ -33,6 +38,7 @@ Built with a strict 3-color design system (**Black `#0A0A0C`**, **White `#FFFFFF
 | Game | Players | Type | Default State | Highlights |
 |---|---:|---|---|---|
 | **Pong** | 1–4 | Arcade | Installed | 1P vs AI, 1v1, or 2v2 teams, spin physics, power-ups, phone touch track & tilt mode, live phone mirror |
+| **Globle / Worldle** | 1–6 | Geo | Installed | Real 3D spinning globe (173 Natural Earth countries) with heat-map coloring + toggleable **Worldle** country silhouette mode, Haversine distance (`km`), compass arrow, proximity `%`, and instant phone autocomplete |
 | **Kart** | 1–4 | Race | Installed | Mario-Kart-style top-down circuit racer (Grand & Oval tracks), boost pads, `?` item boxes (Turbo / Mine / Shield), 3 laps, **phone gyroscope tilt steering** |
 | **Wordle** | 1–6 | Word | Installed | Real-time multiplayer Wordle race; spoiler-free colored tile grids on TV while each phone shows its own private letters + colored QWERTY keyboard |
 | **Connect 4** | 1–2 | Board | Installable | Classic 7×6 board, 2P on phones or 1P vs AI, live column drop pills |

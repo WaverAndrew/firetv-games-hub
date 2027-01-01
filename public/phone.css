@@ -284,6 +284,22 @@ button { background: none; cursor: pointer; }
 }
 .vote-btn.voted { background: var(--primary); color: var(--white); }
 
+/* GLOBLE / WORLDLE PAD */
+.pad-globle { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-bottom: 10px; overflow: hidden; }
+.suggest-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+.suggest-pill {
+  padding: 9px 15px; border-radius: 999px; background: var(--white); color: var(--black);
+  font-size: 13px; font-weight: 600;
+}
+.guess-pills { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+.guess-pill {
+  display: flex; align-items: center; gap: 9px;
+  padding: 11px 16px; border-radius: 999px; background: var(--surface); font-size: 14px; font-weight: 600;
+}
+.guess-pill.exact { background: var(--primary); color: var(--white); }
+.guess-dist { margin-left: auto; font-size: 13px; color: var(--muted); }
+.guess-pill.exact .guess-dist { color: var(--white); }
+
 .toast {
   position: fixed;
   top: max(14px, env(safe-area-inset-top));

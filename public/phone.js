@@ -1,4 +1,4 @@
-import { PongRenderer, KartRenderer, Connect4Renderer } from './renderers.js';
+import { PongRenderer, KartRenderer, Connect4Renderer, GlobleRenderer, loadWorldCountries } from './renderers.js';
 
 const $ = id => document.getElementById(id);
 const basePrefix = location.pathname.startsWith('/games') ? '/games' : '';
@@ -33,7 +33,9 @@ let tiltBound = false;
 
 const PLAY_SVG = '<path d="M8 5.6v12.8c0 1.1 1.2 1.78 2.14 1.22l10.3-6.4a1.42 1.42 0 0 0 0-2.44L10.14 4.38A1.42 1.42 0 0 0 8 5.6Z"/>';
 const PAUSE_SVG = '<rect x="6.5" y="5" width="4" height="14" rx="2"/><rect x="13.5" y="5" width="4" height="14" rx="2"/>';
-const GLYPHS = { pong: '▕●▏', kart: '⚑', wordle: 'W', connect4: '●', impostor: '?' };
+const GLYPHS = { pong: '▕●▏', kart: '⚑', wordle: 'W', globle: '◎', connect4: '●', impostor: '?' };
+let countryCatalog = [];
+loadWorldCountries(basePrefix).then(list => { countryCatalog = list; });
 
 function toast(msg) {
   const el = $('toast');
@@ -145,7 +147,8 @@ function ensureMirrorRenderer(gameId) {
   if (gameId === 'pong' && !(renderer instanceof PongRenderer)) renderer = new PongRenderer(canvas, { isMini: true });
   else if (gameId === 'kart' && !(renderer instanceof KartRenderer)) renderer = new KartRenderer(canvas, { isMini: true });
   else if (gameId === 'connect4' && !(renderer instanceof Connect4Renderer)) renderer = new Connect4Renderer(canvas);
-  else if (!['pong', 'kart', 'connect4'].includes(gameId)) renderer = null;
+  else if (gameId === 'globle' && !(renderer instanceof GlobleRenderer)) renderer = new GlobleRenderer(canvas, { isMini: true, basePrefix });
+  else if (!['pong', 'kart', 'connect4', 'globle'].includes(gameId)) renderer = null;
 }
 
 function renderControllerState() {
@@ -183,10 +186,13 @@ function renderControllerState() {
   } else if (gid === 'impostor') {
     $('ctrl-score').textContent = currentSnapshot.phase === 'voting' ? 'Vote' : `${currentSnapshot.timeLeft || 0}s`;
     renderImpostorUi();
+  } else if (gid === 'globle') {
+    $('ctrl-score').textContent = `R${currentSnapshot.round || 1} · ${currentSnapshot.timeLeft || 0}s`;
+    renderGlobleUi();
   }
 
   // Mirror canvas visibility
-  const supportsMirror = ['pong', 'kart', 'connect4'].includes(gid);
+  const supportsMirror = ['pong', 'kart', 'connect4', 'globle'].includes(gid);
   $('mirror-wrap').hidden = !supportsMirror || !mirrorEnabled;
   $('btn-toggle-mirror').classList.toggle('active', supportsMirror && mirrorEnabled);
   $('btn-toggle-tilt').hidden = !['pong', 'kart'].includes(gid);
@@ -197,6 +203,7 @@ function renderControllerState() {
   $('pad-wordle').hidden = gid !== 'wordle';
   $('pad-connect4').hidden = gid !== 'connect4';
   $('pad-impostor').hidden = gid !== 'impostor';
+  $('pad-globle').hidden = gid !== 'globle';
 
   const active = ['playing', 'countdown', 'clues', 'voting'].includes(currentSnapshot.phase);
   $('ctrl-primary-icon').innerHTML = active ? PAUSE_SVG : PLAY_SVG;
@@ -323,6 +330,66 @@ $('btn-imp-clue').onclick = () => {
   if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'input', clue }));
   $('imp-clue-input').value = '';
   toast('Clue sent');
+};
+
+/* GLOBLE / WORLDLE AUTOCOMPLETE UI */
+function renderGlobleUi() {
+  const list = currentSnapshot?.myGuesses || [];
+  const hist = $('globle-history');
+  hist.replaceChildren();
+  for (const g of list) {
+    const row = document.createElement('div');
+    row.className = 'guess-pill' + (g.exact ? ' exact' : '');
+    const dotCol = g.exact ? '#FFFFFF' : g.heat >= 0.55 ? '#FF4D1A' : '#FFFFFF';
+    row.innerHTML = `<span class="status-dot" style="background:${dotCol}"></span><span>${g.name}</span><span class="guess-dist">${g.exact ? '★ 100%' : `${g.distKm.toLocaleString()} km ${g.arrow} · ${g.proximity}%`}</span>`;
+    hist.appendChild(row);
+  }
+}
+
+function submitCountryGuess(name) {
+  const clean = String(name || '').trim();
+  if (!clean) return;
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'input', country: clean }));
+  $('globle-input').value = '';
+  $('globle-suggest').replaceChildren();
+}
+
+function updateGlobleSuggestions() {
+  const q = $('globle-input').value.trim().toLowerCase();
+  const wrap = $('globle-suggest');
+  wrap.replaceChildren();
+  if (q.length < 1 || !countryCatalog.length) return;
+  const guessedIds = new Set((currentSnapshot?.myGuesses || []).map(g => g.id));
+  const matches = countryCatalog
+    .filter(c => !guessedIds.has(c.id))
+    .filter(c => c.name.toLowerCase().includes(q) || (c.aliases || []).some(a => a.toLowerCase().includes(q)))
+    .sort((a, b) => {
+      const aStarts = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+      const bStarts = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+      return aStarts - bStarts || a.name.localeCompare(b.name);
+    })
+    .slice(0, 5);
+  for (const m of matches) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'suggest-pill';
+    b.textContent = m.name;
+    b.onclick = () => submitCountryGuess(m.name);
+    wrap.appendChild(b);
+  }
+}
+
+$('globle-input').addEventListener('input', updateGlobleSuggestions);
+$('globle-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const first = $('globle-suggest').firstElementChild;
+    submitCountryGuess(first ? first.textContent : $('globle-input').value);
+  }
+});
+$('btn-globle-send').onclick = () => {
+  const first = $('globle-suggest').firstElementChild;
+  submitCountryGuess(first ? first.textContent : $('globle-input').value);
 };
 
 /* GYROSCOPE TILT STEERING (Works on LAN HTTPS :8450 & Tailscale HTTPS :8449!) */
@@ -546,8 +613,8 @@ function connect() {
           $('btn-kart-item').textContent = k.item ? k.item.toUpperCase() : 'No Item';
           $('btn-kart-item').classList.toggle('ready', Boolean(k.item));
         }
-      } else if (['wordle', 'impostor'].includes(currentRoom?.gameId)) {
-        $('ctrl-score').textContent = currentRoom.gameId === 'wordle' ? `R${currentSnapshot.round || 1} · ${currentSnapshot.timeLeft || 0}s` : `${currentSnapshot.timeLeft || 0}s`;
+      } else if (['wordle', 'impostor', 'globle'].includes(currentRoom?.gameId)) {
+        $('ctrl-score').textContent = (currentRoom.gameId === 'wordle' || currentRoom.gameId === 'globle') ? `R${currentSnapshot.round || 1} · ${currentSnapshot.timeLeft || 0}s` : `${currentSnapshot.timeLeft || 0}s`;
       }
       if (prevPhase !== currentSnapshot?.phase) renderControllerState();
       return;

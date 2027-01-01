@@ -4,6 +4,7 @@ import { WordleEngine } from './engines/wordle.mjs';
 import { KartEngine } from './engines/kart.mjs';
 import { Connect4Engine } from './engines/connect4.mjs';
 import { ImpostorEngine } from './engines/impostor.mjs';
+import { GlobleEngine } from './engines/globle.mjs';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PLAYER_COLORS = ['#FF4D1A', '#FFFFFF', '#D4D4D8', '#A1A1AA', '#FFFFFF', '#FF4D1A', '#D4D4D8', '#FFFFFF'];
@@ -24,6 +25,7 @@ function createEngine(gameId, room) {
   if (gameId === 'kart') return new KartEngine(room);
   if (gameId === 'connect4') return new Connect4Engine(room);
   if (gameId === 'impostor') return new ImpostorEngine(room);
+  if (gameId === 'globle') return new GlobleEngine(room);
   return null;
 }
 
@@ -212,7 +214,7 @@ class GameRoom {
   }
 
   hasPrivateState() {
-    return this.gameId === 'wordle' || this.gameId === 'impostor';
+    return this.gameId === 'wordle' || this.gameId === 'impostor' || this.gameId === 'globle';
   }
 
   sendRoomState(ws, viewerPlayerId = null) {
