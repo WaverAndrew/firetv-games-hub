@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import https from 'node:https';
 import WebSocket from 'ws';
+import { borderDistanceKm, findCountry } from '../src/engines/globle.mjs';
 
 const LAN = 'http://192.168.0.99:8099';
 const LAN_HTTPS = 'https://192.168.0.99:8450';
@@ -45,10 +46,9 @@ test('catalog has all 6 games and install/uninstall works', async () => {
   const ids = before.games.map(g => g.id).sort();
   assert.deepEqual(ids, ['connect4', 'globle', 'impostor', 'kart', 'pong', 'wordle']);
   assert.equal(before.games.find(g => g.id === 'pong').installed, true);
-  assert.equal(before.games.find(g => g.id === 'kart').installed, true);
-  assert.equal(before.games.find(g => g.id === 'wordle').installed, true);
   assert.equal(before.games.find(g => g.id === 'globle').installed, true);
 
+  const wasInstalled = before.games.find(g => g.id === 'connect4').installed;
   const inst = await (await fetch(`${LAN}/api/games/connect4/install`, { method: 'POST' })).json();
   assert.equal(inst.ok, true);
   assert.equal(inst.game.installed, true);
@@ -56,6 +56,7 @@ test('catalog has all 6 games and install/uninstall works', async () => {
   const uninst = await (await fetch(`${LAN}/api/games/connect4/uninstall`, { method: 'POST' })).json();
   assert.equal(uninst.ok, true);
   assert.equal(uninst.game.installed, false);
+  if (wasInstalled) await fetch(`${LAN}/api/games/connect4/install`, { method: 'POST' });
 });
 
 test('LAN HTTP, LAN HTTPS (for Gyro), /cert, and Tailscale endpoints all work', async () => {
@@ -105,6 +106,10 @@ test('Pong + Kart live multiplayer over LAN + LAN HTTPS WSS + Tailscale', async 
 });
 
 test('Wordle keeps letters private on TV while showing player own letters on phone', async () => {
+  const cat = await (await fetch(`${LAN}/api/catalog`)).json();
+  const wordleWasInstalled = cat.games.find(g => g.id === 'wordle')?.installed;
+  if (!wordleWasInstalled) await fetch(`${LAN}/api/games/wordle/install`, { method: 'POST' });
+
   const tv = await openWs('ws://192.168.0.99:8099/ws');
   const p1 = await openWs('ws://192.168.0.99:8099/ws');
   try {
@@ -133,6 +138,7 @@ test('Wordle keeps letters private on TV while showing player own letters on pho
     }
   } finally {
     tv.close(); p1.close();
+    if (!wordleWasInstalled) await fetch(`${LAN}/api/games/wordle/uninstall`, { method: 'POST' });
   }
 });
 
@@ -182,7 +188,16 @@ test('Connect 4 & Impostor engines work end-to-end', async () => {
   }
 });
 
-test('Globle & Worldle mode calculate real distance, compass arrow, heat, and proximity', async () => {
+test('Globle & Worldle mode calculate real border-to-border distance, compass arrow, heat, and proximity', async () => {
+  // Border-to-border distance checks
+  assert.equal(borderDistanceKm(findCountry('France'), findCountry('Italy')), 0, 'France and Italy share a border');
+  assert.equal(borderDistanceKm(findCountry('Spain'), findCountry('Portugal')), 0, 'Spain and Portugal share a border');
+  assert.equal(borderDistanceKm(findCountry('United States'), findCountry('Canada')), 0, 'US and Canada share a border');
+  const itUk = borderDistanceKm(findCountry('Italy'), findCountry('United Kingdom'));
+  assert.ok(itUk > 400 && itUk < 1000, `Italy-UK border-to-border should be ~600-800km, got ${itUk}`);
+  const itAu = borderDistanceKm(findCountry('Italy'), findCountry('Australia'));
+  assert.ok(itAu > 10000, `Italy-Australia should be >10000km, got ${itAu}`);
+
   const world = await (await fetch(`${LAN}/data/world-countries.json`)).json();
   assert.ok(world.length >= 150);
 

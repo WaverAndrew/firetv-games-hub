@@ -702,9 +702,10 @@ export class GlobleRenderer {
       ctx.fillText(label, W / 2, H - 49);
     } else if (snap.lastGuess && !this.isMini) {
       const g = snap.lastGuess;
+      const distLabel = g.adjacent ? `Adjacent ${g.arrow}` : `${g.distKm.toLocaleString()} km ${g.arrow}`;
       const txt = g.exact
         ? `${g.name}  ★`
-        : `${g.byName}: ${g.name}  ·  ${g.distKm.toLocaleString()} km ${g.arrow}  ·  ${g.proximity}%`;
+        : `${g.byName}: ${g.name}  ·  ${distLabel}  ·  ${g.proximity}%`;
       ctx.font = `600 15px ${FONT}`;
       const tw = Math.max(220, ctx.measureText(txt).width + 38);
       ctx.fillStyle = SURFACE2;
@@ -735,7 +736,7 @@ export class GlobleRenderer {
       ctx.fillText(p.name.slice(0, 10), 61, y + 16);
       ctx.font = `500 11px ${FONT}`;
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      const sub = p.bestDistKm === null ? '—' : p.bestDistKm === 0 ? 'Solved' : `${p.bestDistKm.toLocaleString()} km`;
+      const sub = p.solved ? 'Solved' : p.bestDistKm === null ? '—' : p.bestDistKm === 0 ? 'Adjacent' : `${p.bestDistKm.toLocaleString()} km`;
       ctx.fillText(sub, 61, y + 32);
       ctx.textAlign = 'right';
       ctx.font = `700 14px ${FONT}`;
@@ -758,7 +759,7 @@ export class GlobleRenderer {
       ctx.textAlign = 'right';
       ctx.font = `600 11.5px ${FONT}`;
       ctx.fillStyle = g.exact ? WHITE : 'rgba(255,255,255,0.65)';
-      ctx.fillText(g.exact ? '★' : `${g.distKm.toLocaleString()} ${g.arrow}`, W - 40, y + 20);
+      ctx.fillText(g.exact ? '★' : g.adjacent ? `Adjacent ${g.arrow}` : `${g.distKm.toLocaleString()} ${g.arrow}`, W - 40, y + 20);
     });
   }
 

@@ -341,7 +341,8 @@ function renderGlobleUi() {
     const row = document.createElement('div');
     row.className = 'guess-pill' + (g.exact ? ' exact' : '');
     const dotCol = g.exact ? '#FFFFFF' : g.heat >= 0.55 ? '#FF4D1A' : '#FFFFFF';
-    row.innerHTML = `<span class="status-dot" style="background:${dotCol}"></span><span>${g.name}</span><span class="guess-dist">${g.exact ? '★ 100%' : `${g.distKm.toLocaleString()} km ${g.arrow} · ${g.proximity}%`}</span>`;
+    const distTxt = g.exact ? '★ 100%' : g.adjacent ? `Adjacent ${g.arrow} · 99%` : `${g.distKm.toLocaleString()} km ${g.arrow} · ${g.proximity}%`;
+    row.innerHTML = `<span class="status-dot" style="background:${dotCol}"></span><span>${g.name}</span><span class="guess-dist">${distTxt}</span>`;
     hist.appendChild(row);
   }
 }
