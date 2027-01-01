@@ -1,0 +1,16 @@
+{
+  "id": "impostor",
+  "name": "Impostor",
+  "tagline": "Party",
+  "description": "3–8",
+  "category": "Party",
+  "players": "3–8",
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "version": "1.0",
+  "size": "28 KB",
+  "accent": "#FF4D1A",
+  "accent2": "#FFFFFF",
+  "icon": "impostor",
+  "defaultInstalled": false
+}

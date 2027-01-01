@@ -1,0 +1,19 @@
+[Unit]
+Description=TV Games Hub and Tailscale Multiplayer Server
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/srv/apps/tv-games
+Environment=NODE_ENV=production
+Environment=PORT=8099
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/local/bin/node /srv/apps/tv-games/src/server.mjs
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+{
+  "id": "connect4",
+  "name": "Connect 4",
+  "tagline": "Board",
+  "description": "1–2",
+  "category": "Board",
+  "players": "1–2",
+  "minPlayers": 1,
+  "maxPlayers": 2,
+  "version": "1.0",
+  "size": "32 KB",
+  "accent": "#FF4D1A",
+  "accent2": "#FFFFFF",
+  "icon": "connect4",
+  "defaultInstalled": false
+}

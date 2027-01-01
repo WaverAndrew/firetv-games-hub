@@ -1,0 +1,16 @@
+{
+  "id": "kart",
+  "name": "Kart",
+  "tagline": "Race",
+  "description": "1–4",
+  "category": "Race",
+  "players": "1–4",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "version": "1.0",
+  "size": "54 KB",
+  "accent": "#FF4D1A",
+  "accent2": "#FFFFFF",
+  "icon": "kart",
+  "defaultInstalled": true
+}

@@ -1,0 +1,16 @@
+{
+  "id": "wordle",
+  "name": "Wordle",
+  "tagline": "Word",
+  "description": "1–6",
+  "category": "Word",
+  "players": "1–6",
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "version": "1.0",
+  "size": "42 KB",
+  "accent": "#FF4D1A",
+  "accent2": "#FFFFFF",
+  "icon": "wordle",
+  "defaultInstalled": true
+}

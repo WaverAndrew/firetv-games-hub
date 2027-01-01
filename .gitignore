@@ -1,0 +1,13 @@
+node_modules/
+data/
+backups/
+tools/
+android/build/
+android/res/drawable-xhdpi/
+*.apk
+*.keystore
+*.key
+*.crt
+*.csr
+*.srl
+.DS_Store

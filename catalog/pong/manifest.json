@@ -1,0 +1,16 @@
+{
+  "id": "pong",
+  "name": "Pong",
+  "tagline": "Arcade",
+  "description": "1–4 players",
+  "category": "Arcade",
+  "players": "1–4",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "version": "1.0",
+  "size": "48 KB",
+  "accent": "#FF4D1A",
+  "accent2": "#FFFFFF",
+  "icon": "pong",
+  "defaultInstalled": true
+}

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0A0C">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Games</title>
+  <link rel="stylesheet" href="phone.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- HOME VIEW -->
+    <section id="home-view" class="home-view">
+      <header class="top-row">
+        <h1 class="page-title">Games</h1>
+        <div class="status-pill"><span id="conn-dot" class="status-dot"></span><span id="conn-label">Live</span></div>
+      </header>
+
+      <main class="home-body">
+        <div class="pill-stack">
+          <input id="player-name" class="pill-input" type="text" maxlength="16" placeholder="Name" autocomplete="nickname">
+          <div class="join-pill-row">
+            <input id="room-code-input" class="pill-input code-in" type="text" maxlength="4" placeholder="Code" autocomplete="off" autocapitalize="characters">
+            <button id="btn-code-join" class="pill-btn white" type="button">Join</button>
+          </div>
+        </div>
+
+        <button id="live-room-pill" class="live-pill" type="button" hidden>
+          <span class="live-dot"></span>
+          <span id="live-room-name" class="live-title">Pong</span>
+          <span id="live-room-code" class="live-code">----</span>
+          <span id="live-room-players" class="live-count">0/4</span>
+        </button>
+
+        <div id="phone-stage" class="phone-stage"></div>
+      </main>
+
+      <!-- FLOATING WHITE ROUNDED BOTTOM BAR -->
+      <nav class="floating-dock" aria-label="Navigation">
+        <button id="p-tab-installed" class="dock-item active" type="button">
+          <svg viewBox="0 0 24 24"><path d="M6.5 6h11a5.5 5.5 0 0 1 5.38 6.64l-.65 3.1A3.5 3.5 0 0 1 18.8 18.5a3.4 3.4 0 0 1-2.64-1.26l-1.2-1.49a1.5 1.5 0 0 0-1.17-.56h-3.58c-.45 0-.88.2-1.17.56l-1.2 1.49A3.4 3.4 0 0 1 5.2 18.5a3.5 3.5 0 0 1-3.43-2.76l-.65-3.1A5.5 5.5 0 0 1 6.5 6Zm2.25 3a.75.75 0 0 0-.75.75V11H6.75a.75.75 0 0 0 0 1.5H8v1.25a.75.75 0 0 0 1.5 0V12.5h1.25a.75.75 0 0 0 0-1.5H9.5V9.75A.75.75 0 0 0 8.75 9Zm7.75 1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm-2.25 2.25a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/></svg>
+          <span>Games</span>
+        </button>
+
+        <button id="p-dock-play" class="dock-primary" type="button" aria-label="Play">
+          <svg viewBox="0 0 24 24"><path d="M8 5.6v12.8c0 1.1 1.2 1.78 2.14 1.22l10.3-6.4a1.42 1.42 0 0 0 0-2.44L10.14 4.38A1.42 1.42 0 0 0 8 5.6Z"/></svg>
+        </button>
+
+        <button id="p-tab-store" class="dock-item" type="button">
+          <svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 0 1 1 1v8.59l2.3-2.3a1 1 0 1 1 1.4 1.42l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.42l2.3 2.3V4a1 1 0 0 1 1-1ZM5 18a1 1 0 0 1 1-1h12a1 1 0 1 1 0 2H6a1 1 0 0 1-1-1Z"/></svg>
+          <span>Install</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- CONTROLLER VIEW -->
+    <section id="controller-view" class="controller-view" hidden>
+      <header class="ctrl-top">
+        <div class="ctrl-id-pill">
+          <span id="ctrl-player-dot" class="status-dot online"></span>
+          <span id="ctrl-player-name">Player</span>
+          <span id="ctrl-side-badge" class="side-tag">P1</span>
+        </div>
+        <div id="ctrl-score" class="score-pill">0 — 0</div>
+        <div id="ctrl-room-badge" class="code-mini-pill">----</div>
+      </header>
+
+      <!-- LAN HTTPS Prompt Pill (shown only if user taps Tilt on non-HTTPS LAN) -->
+      <div id="tilt-https-bar" class="tilt-https-bar" hidden>
+        <span>Gyro needs HTTPS</span>
+        <div class="tilt-https-actions">
+          <a id="link-lan-cert" class="mini-pill" href="/cert">Cert</a>
+          <a id="link-lan-https" class="mini-pill primary" href="#">Open HTTPS</a>
+        </div>
+      </div>
+
+      <!-- Optional Live Mirror Canvas (Pong / Kart / Connect 4) -->
+      <div id="mirror-wrap" class="mirror-wrap">
+        <canvas id="mirror-canvas" width="1000" height="600"></canvas>
+      </div>
+
+      <!-- PONG PAD -->
+      <div id="pad-pong" class="pad-area" hidden>
+        <div id="pong-track" class="pong-track">
+          <div class="track-dots"></div>
+          <div id="pong-thumb" class="pong-thumb"></div>
+        </div>
+        <div class="step-pills">
+          <button id="btn-pong-up" class="step-pill" type="button" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M12 7.5 5.5 15h13L12 7.5Z"/></svg></button>
+          <button id="btn-pong-down" class="step-pill" type="button" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M12 16.5 18.5 9h-13L12 16.5Z"/></svg></button>
+        </div>
+      </div>
+
+      <!-- KART PAD (Mario Kart Style + Gyro Tilt Wheel) -->
+      <div id="pad-kart" class="pad-kart" hidden>
+        <div id="kart-tilt-bar" class="wheel-gauge" hidden>
+          <div class="wheel-center-mark"></div>
+          <div id="wheel-indicator" class="wheel-indicator"></div>
+        </div>
+        <div class="kart-action-row">
+          <button id="btn-kart-item" class="kart-item-pill" type="button">No Item</button>
+          <button id="btn-kart-brake" class="kart-brake-pill" type="button">Drift</button>
+        </div>
+        <div class="kart-steer-row">
+          <button id="btn-kart-left" class="steer-pill" type="button" aria-label="Steer Left"><svg viewBox="0 0 24 24"><path d="M7.5 12 15 5.5v13L7.5 12Z"/></svg></button>
+          <button id="btn-kart-right" class="steer-pill" type="button" aria-label="Steer Right"><svg viewBox="0 0 24 24"><path d="M16.5 12 9 18.5v-13l7.5 6.5Z"/></svg></button>
+        </div>
+      </div>
+
+      <!-- WORDLE PAD -->
+      <div id="pad-wordle" class="pad-wordle" hidden>
+        <div id="wordle-board" class="wordle-board"></div>
+        <div id="wordle-kb" class="wordle-kb"></div>
+      </div>
+
+      <!-- CONNECT 4 PAD -->
+      <div id="pad-connect4" class="pad-connect4" hidden>
+        <div id="c4-turn-pill" class="turn-pill">Your Turn</div>
+        <div id="c4-cols" class="c4-cols"></div>
+      </div>
+
+      <!-- IMPOSTOR PAD -->
+      <div id="pad-impostor" class="pad-impostor" hidden>
+        <button id="imp-role-pill" class="role-card" type="button">
+          <span id="imp-cat" class="mini-chip">Category</span>
+          <strong id="imp-secret">Tap to peek</strong>
+        </button>
+        <div id="imp-clue-wrap" class="join-pill-row">
+          <input id="imp-clue-input" class="pill-input" type="text" maxlength="20" placeholder="1-word clue">
+          <button id="btn-imp-clue" class="pill-btn primary" type="button">Send</button>
+        </div>
+        <div id="imp-vote-wrap" class="vote-pills" hidden></div>
+      </div>
+
+      <!-- FLOATING WHITE ROUNDED BOTTOM BAR FOR CONTROLLER -->
+      <nav class="floating-dock ctrl-dock" aria-label="Controller actions">
+        <button id="btn-leave-room" class="dock-item" type="button">
+          <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 1 0 1.4L10.4 12l4.3 4.3a1 1 0 1 1-1.4 1.4l-5-5a1 1 0 0 1 0-1.4l5-5a1 1 0 0 1 1.4 0Z"/></svg>
+          <span>Exit</span>
+        </button>
+
+        <button id="btn-toggle-tilt" class="dock-item" type="button">
+          <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 3a7 7 0 0 1 6.72 5H15.2a3.5 3.5 0 0 0-6.4 0H5.28A7 7 0 0 1 12 5Zm0 8.5a1.5 1.5 0 1 1 1.5-1.5 1.5 1.5 0 0 1-1.5 1.5Zm-1 5.42A7 7 0 0 1 5.08 13h3.61a3.5 3.5 0 0 0 2.31 2.31Zm2 0v-3.61A3.5 3.5 0 0 0 15.31 13h3.61A7 7 0 0 1 13 18.92Z"/></svg>
+          <span>Tilt</span>
+        </button>
+
+        <button id="btn-ctrl-primary" class="dock-primary" type="button" aria-label="Start or Pause">
+          <svg id="ctrl-primary-icon" viewBox="0 0 24 24"><path d="M8 5.6v12.8c0 1.1 1.2 1.78 2.14 1.22l10.3-6.4a1.42 1.42 0 0 0 0-2.44L10.14 4.38A1.42 1.42 0 0 0 8 5.6Z"/></svg>
+        </button>
+
+        <button id="btn-toggle-mirror" class="dock-item active" type="button">
+          <svg viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6Zm4 13a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2H8Z"/></svg>
+          <span>Screen</span>
+        </button>
+
+        <button id="btn-ctrl-share" class="dock-item" type="button">
+          <svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2.36 1.16l-6.7-3.88a3 3 0 0 0 0-2.56l6.7-3.88A3 3 0 1 0 15 5a2.9 2.9 0 0 0 .08.67l-6.7 3.88a3 3 0 1 0 0 4.9l6.7 3.88A3 3 0 1 0 18 16Z"/></svg>
+          <span>Share</span>
+        </button>
+      </nav>
+    </section>
+
+    <div id="toast" class="toast" role="status"></div>
+  </div>
+  <script type="module" src="phone.js"></script>
+</body>
+</html>
