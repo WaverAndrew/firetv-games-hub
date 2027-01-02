@@ -103,7 +103,7 @@
           <button id="btn-kart-item" class="kart-item-pill" type="button">No Item</button>
           <button id="btn-kart-brake" class="kart-brake-pill" type="button">Drift</button>
         </div>
-        <div class="kart-steer-row">
+        <div id="kart-steer-row" class="kart-steer-row">
           <button id="btn-kart-left" class="steer-pill" type="button" aria-label="Steer Left"><svg viewBox="0 0 24 24"><path d="M7.5 12 15 5.5v13L7.5 12Z"/></svg></button>
           <button id="btn-kart-right" class="steer-pill" type="button" aria-label="Steer Right"><svg viewBox="0 0 24 24"><path d="M16.5 12 9 18.5v-13l7.5 6.5Z"/></svg></button>
         </div>
@@ -158,6 +158,11 @@
 
         <button id="btn-ctrl-primary" class="dock-primary" type="button" aria-label="Start or Pause">
           <svg id="ctrl-primary-icon" viewBox="0 0 24 24"><path d="M8 5.6v12.8c0 1.1 1.2 1.78 2.14 1.22l10.3-6.4a1.42 1.42 0 0 0 0-2.44L10.14 4.38A1.42 1.42 0 0 0 8 5.6Z"/></svg>
+        </button>
+
+        <button id="btn-wheel-feel" class="dock-item" type="button">
+          <svg viewBox="0 0 24 24"><path d="M4 7a1 1 0 0 1 1-1h7.2a2.5 2.5 0 0 1 4.6 0H19a1 1 0 1 1 0 2h-2.2a2.5 2.5 0 0 1-4.6 0H5a1 1 0 0 1-1-1Zm0 10a1 1 0 0 1 1-1h2.2a2.5 2.5 0 0 1 4.6 0H19a1 1 0 1 1 0 2h-7.2a2.5 2.5 0 0 1-4.6 0H5a1 1 0 0 1-1-1Z"/></svg>
+          <span id="wheel-feel-label">Normal</span>
         </button>
 
         <button id="btn-toggle-mirror" class="dock-item active" type="button">

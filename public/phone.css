@@ -16,6 +16,10 @@
   --dim: rgba(255, 255, 255, 0.34);
   --primary: #FF4D1A;
   --font: "Outfit", sans-serif;
+  --safe-top: env(safe-area-inset-top);
+  --safe-right: env(safe-area-inset-right);
+  --safe-bottom: env(safe-area-inset-bottom);
+  --safe-left: env(safe-area-inset-left);
 }
 
 html, body {
@@ -317,3 +321,75 @@ button { background: none; cursor: pointer; }
   z-index: 99;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Nothing to press now, for example while others are still voting */
+.dock-primary:disabled { background: #C9C9CF; box-shadow: 0 0 0 5px var(--black); }
+
+/* The list of guesses must scroll although the rest of the pad does not */
+.guess-pills { touch-action: pan-y; overscroll-behavior: contain; }
+
+/* While typing, the keyboard needs the room */
+.controller-view:has(input:focus) .mirror-wrap { display: none; }
+
+/* Tilting steers, so the thumbs get the item and the drift */
+.pad-kart.tilting .kart-steer-row { display: none; }
+.pad-kart.tilting .kart-action-row { flex: 1; min-height: 0; grid-template-columns: 1fr 1fr; direction: rtl; }
+.pad-kart.tilting .kart-action-row button { border-radius: 36px; font-size: 20px; }
+.kart-item-pill, .kart-brake-pill { touch-action: none; }
+
+/* Held sideways, like a game controller (phone.js decides) */
+.controller-view.sideways {
+  gap: 8px;
+  padding: 8px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.sideways .ctrl-dock { height: 46px; width: min(470px, 100%); }
+.sideways #btn-toggle-mirror { display: none; }
+.sideways .ctrl-dock .dock-item { height: 38px; flex-direction: row; gap: 6px; }
+.sideways .ctrl-dock .dock-primary { width: 50px; height: 50px; transform: translateY(-6px); }
+.sideways .mirror-wrap { display: none; }
+.sideways .pad-area, .sideways .pad-kart, .sideways .pad-wordle, .sideways .pad-globle { padding-bottom: 4px; }
+.sideways .pad-kart:not(.tilting) { display: grid; grid-template: 1fr / 1fr 0.8fr 1fr; gap: 12px; }
+.sideways .pad-kart:not(.tilting) .kart-steer-row { display: contents; }
+.sideways .pad-kart:not(.tilting) #btn-kart-left { grid-area: 1 / 1; }
+.sideways .pad-kart:not(.tilting) #btn-kart-right { grid-area: 1 / 3; }
+.sideways .pad-kart:not(.tilting) .kart-action-row { grid-area: 1 / 2; grid-template: 1fr 1fr / 1fr; }
+.sideways .kart-action-row button { border-radius: 30px; }
+.sideways .pad-wordle { flex-direction: row; align-items: stretch; gap: 16px; }
+.sideways .wordle-board { width: 210px; flex: none; gap: 4px; max-height: none; margin: 0; }
+.sideways .w-row { gap: 4px; }
+.sideways .w-tile { border-radius: 9px; font-size: 15px; }
+.sideways .wordle-kb { flex: 1; justify-content: center; }
+.sideways .kb-key { max-width: none; }
+
+/* Steering by tilting: fixed to the phone itself, however the browser turns the page.
+   Centred, and when held sideways always at the same distance from the phone's lower edge. */
+#btn-wheel-feel { display: none; }
+.wheel.sideways #btn-wheel-feel { display: flex; min-width: 92px; }
+.controller-view.wheel {
+  --w: var(--short);
+  --h: var(--long);
+  inset: auto;
+  left: calc(50% - var(--w) / 2);
+  top: calc(50% - var(--h) / 2);
+  width: var(--w);
+  height: var(--h);
+  padding: 10px 14px;
+  transform: rotate(0deg);
+}
+.controller-view.wheel.sideways {
+  --w: var(--long);
+  --h: calc(var(--short) - var(--edge));
+  top: auto;
+  bottom: var(--edge);
+  padding: 8px 14px 0;
+}
+.controller-view.wheel.turn-90 { transform: rotate(90deg); }
+.controller-view.wheel.turn-180 { transform: rotate(180deg); }
+.controller-view.wheel.turn-270 { transform: rotate(270deg); }
+.controller-view.wheel.sideways.turn-90, .controller-view.wheel.sideways.turn-270 { top: calc(50% - var(--h) / 2); bottom: auto; }
+.controller-view.wheel.sideways.turn-90 { left: calc(var(--edge) + var(--h) / 2 - var(--w) / 2); }
+.controller-view.wheel.sideways.turn-270 { left: auto; right: calc(var(--edge) + var(--h) / 2 - var(--w) / 2); }
+.controller-view.wheel.sideways.turn-180 { top: var(--edge); bottom: auto; }
+.wheel .mirror-wrap { max-height: 26%; }
+.wheel .ctrl-id-pill { max-width: 44%; }
+.wheel .toast { top: 14px; }

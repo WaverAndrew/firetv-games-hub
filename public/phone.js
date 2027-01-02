@@ -19,8 +19,52 @@ let currentSnapshot = null;
 let mirrorEnabled = localStorage.getItem('tvgames_mirror') !== '0';
 let renderer = null;
 let lastFrame = performance.now();
-let lastSentVal = -99;
-let lastSendAt = 0;
+
+// What the player is doing right now: steering, braking or moving the paddle. Only the latest state
+// matters, so it can use the quick channel, where a lost message is replaced by the next one.
+let control = {};
+let controlSeq = 0;
+let controlSentAt = 0;
+let controlChangedAt = 0;
+let controlTimer = null;
+const CONTROL_MS = 16;
+function setControl(next) {
+  control = next;
+  controlChangedAt = performance.now();
+  sendControl(); // at once, also when only a repeat was waiting
+}
+function sendControl() {
+  clearTimeout(controlTimer);
+  controlTimer = null;
+  const now = performance.now();
+  const wait = CONTROL_MS - (now - controlSentAt);
+  if (wait > 1) { controlTimer = setTimeout(sendControl, wait); return; }
+  if (!currentRoom || ws?.readyState !== 1) return;
+  controlSentAt = now;
+  const text = JSON.stringify({ type: 'input', ...control, n: ++controlSeq });
+  if (!ws.sendFast?.(text)) { ws.send(text); return; }
+  // Repeated, because messages on the quick channel can get lost.
+  if (control.steer || control.dir || control.brake || now - controlChangedAt < 500) controlTimer = setTimeout(sendControl, 50);
+}
+function setSteer(steer) { if (steer !== control.steer) setControl({ steer, brake: Boolean(control.brake) }); }
+
+// Without touches, as when steering by tilting, the phone would switch its screen off.
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (!on) { await wakeLock?.release(); wakeLock = null; }
+    else if (!document.hidden && (!wakeLock || wakeLock.released)) wakeLock = await navigator.wakeLock?.request('screen');
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (!currentRoom) return;
+  if (document.hidden) setControl(currentRoom.gameId === 'kart' ? { steer: 0, brake: false } : { dir: 0 });
+  else keepAwake(true);
+});
+function tellFrameRate() {
+  if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'frames', every: mirrorShown() ? 30 : 250 }));
+}
+const mirrorShown = () => mirrorEnabled && $('mirror-wrap').offsetParent !== null;
 
 // Wordle draft & Impostor peek state
 let wordleDraft = '';
@@ -30,6 +74,13 @@ let impostorPeek = false;
 let tiltEnabled = false;
 let tiltZero = null;
 let tiltBound = false;
+let tiltHold = null; // how the phone is held: 0, 90, 180 or 270 degrees
+let tiltSeen = false;
+let wheelAwaySince = 0;
+const WHEEL_LOCK = { Soft: 62, Normal: 50, Quick: 38 }; // degrees for full steering
+let wheelFeel = localStorage.getItem('tvgames_wheel') in WHEEL_LOCK ? localStorage.getItem('tvgames_wheel') : 'Normal';
+const wantsTilt = () => !tiltEnabled && window.isSecureContext && typeof DeviceOrientationEvent !== 'undefined'
+  && localStorage.getItem('tvgames_tilt') === '1' && ['pong', 'kart'].includes(currentRoom?.gameId);
 
 const PLAY_SVG = '<path d="M8 5.6v12.8c0 1.1 1.2 1.78 2.14 1.22l10.3-6.4a1.42 1.42 0 0 0 0-2.44L10.14 4.38A1.42 1.42 0 0 0 8 5.6Z"/>';
 const PAUSE_SVG = '<rect x="6.5" y="5" width="4" height="14" rx="2"/><rect x="13.5" y="5" width="4" height="14" rx="2"/>';
@@ -130,6 +181,7 @@ function launchAndJoin(gameId) {
 
 function leaveController() {
   stopTilt();
+  keepAwake(false);
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'phone:leave' }));
   currentRoom = null;
   currentSnapshot = null;
@@ -177,6 +229,7 @@ function renderControllerState() {
     itemBtn.textContent = k?.item ? k.item.toUpperCase() : 'No Item';
     itemBtn.classList.toggle('ready', Boolean(k?.item));
     $('kart-tilt-bar').hidden = !tiltEnabled;
+    $('pad-kart').classList.toggle('tilting', tiltEnabled);
   } else if (gid === 'wordle') {
     $('ctrl-score').textContent = `R${currentSnapshot.round || 1} · ${currentSnapshot.timeLeft || 0}s`;
     renderWordleUi();
@@ -197,6 +250,7 @@ function renderControllerState() {
   $('btn-toggle-mirror').classList.toggle('active', supportsMirror && mirrorEnabled);
   $('btn-toggle-tilt').hidden = !['pong', 'kart'].includes(gid);
   $('btn-toggle-tilt').classList.toggle('active', tiltEnabled);
+  $('wheel-feel-label').textContent = wheelFeel;
 
   $('pad-pong').hidden = gid !== 'pong';
   $('pad-kart').hidden = gid !== 'kart';
@@ -205,8 +259,10 @@ function renderControllerState() {
   $('pad-impostor').hidden = gid !== 'impostor';
   $('pad-globle').hidden = gid !== 'globle';
 
-  const active = ['playing', 'countdown', 'clues', 'voting'].includes(currentSnapshot.phase);
-  $('ctrl-primary-icon').innerHTML = active ? PAUSE_SVG : PLAY_SVG;
+  $('controller-view').dataset.game = gid;
+  $('ctrl-primary-icon').innerHTML = ['pong', 'kart'].includes(gid) && ['playing', 'countdown'].includes(currentSnapshot.phase) ? PAUSE_SVG : PLAY_SVG;
+  $('btn-ctrl-primary').disabled = !primaryAction();
+  layoutController();
 }
 
 /* WORDLE UI */
@@ -294,6 +350,13 @@ function renderConnect4Ui() {
 }
 
 /* IMPOSTOR UI */
+let peekTimer = null;
+let votedFor = null;
+function setPeek(on) { // hides again by itself, so that nobody reads it over your shoulder
+  impostorPeek = on;
+  clearTimeout(peekTimer);
+  if (on) peekTimer = setTimeout(() => { setPeek(false); if (currentRoom?.gameId === 'impostor') renderImpostorUi(); }, 4000);
+}
 function renderImpostorUi() {
   const snap = currentSnapshot;
   $('imp-cat').textContent = snap.category || 'Impostor';
@@ -312,10 +375,12 @@ function renderImpostorUi() {
     for (const p of snap.players || []) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'vote-btn';
+      b.className = 'vote-btn' + (votedFor === p.id ? ' voted' : '');
       b.textContent = p.name;
       b.onclick = () => {
         if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'input', voteFor: p.id }));
+        votedFor = p.id;
+        vWrap.querySelectorAll('.vote-btn').forEach(x => x.classList.toggle('voted', x === b));
         toast(`Voted ${p.name}`);
       };
       vWrap.appendChild(b);
@@ -323,7 +388,7 @@ function renderImpostorUi() {
   }
 }
 
-$('imp-role-pill').onclick = () => { impostorPeek = !impostorPeek; renderImpostorUi(); };
+$('imp-role-pill').onclick = () => { setPeek(!impostorPeek); renderImpostorUi(); };
 $('btn-imp-clue').onclick = () => {
   const clue = $('imp-clue-input').value.trim();
   if (!clue) return;
@@ -394,52 +459,121 @@ $('btn-globle-send').onclick = () => {
 };
 
 /* GYROSCOPE TILT STEERING (Works on LAN HTTPS :8450 & Tailscale HTTPS :8449!) */
-function onDeviceOrientation(ev) {
-  if (!tiltEnabled || !currentRoom || ws?.readyState !== 1) return;
-  const now = performance.now();
-  if (now - lastSendAt < 18) return;
+const DEG = 180 / Math.PI;
 
-  // Detect portrait vs landscape so holding phone like a steering wheel works naturally!
-  const ang = (screen.orientation?.angle ?? window.orientation ?? 0);
-  let raw = 0;
-  if (Math.abs(ang) === 90) {
-    // Landscape steering wheel: beta tilts left/right!
-    raw = (ev.beta || 0) * (ang === 90 ? 1 : -1);
+// How the browser has turned the page: 0, 90, 180 or 270 degrees. Its angle and its size change one
+// after the other, in any order; what is drawn follows the size.
+function pageAngle() {
+  const angle = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
+  const wide = innerWidth > innerHeight;
+  if (wide === (angle % 180 !== 0)) return angle;
+  return wide ? (tiltHold % 180 ? tiltHold : 90) : 0;
+}
+
+// The upward direction as [right, top] of a phone held at this angle.
+function upInHold(up, hold) {
+  const c = Math.round(Math.cos(hold / DEG));
+  const s = Math.round(Math.sin(hold / DEG));
+  return [up[0] * c - up[1] * s, up[0] * s + up[1] * c];
+}
+
+// A wheel keeps the way it is held through every turn. It changes only when the phone stays level
+// in another position: briefly before the race, longer during it.
+function latchWheel(up) {
+  const best = [0, 90, 270].reduce((a, b) => (upInHold(up, b)[1] > upInHold(up, a)[1] ? b : a));
+  const [right, top] = upInHold(up, best);
+  const level = top > 0.5 && Math.abs(right) < 0.2;
+  if (tiltHold === null) {
+    const flat = Math.hypot(up[0], up[1]) < 0.35;
+    tiltHold = level || (!flat && pageAngle() === 0) ? best : pageAngle();
   } else {
-    // Portrait: gamma tilts left/right for Kart; beta tilts up/down for Pong
-    raw = currentRoom.gameId === 'pong' ? (ev.beta || 0) : (ev.gamma || 0);
+    const now = performance.now();
+    if (!level || best === tiltHold) { wheelAwaySince = 0; return; }
+    wheelAwaySince ||= now;
+    if (now - wheelAwaySince < (currentSnapshot?.phase === 'playing' ? 1500 : 400)) return;
+    tiltHold = best;
   }
+  wheelAwaySince = 0;
+  layoutController();
+  tellFrameRate();
+}
 
-  if (tiltZero === null) tiltZero = raw;
-  const delta = raw - tiltZero;
+// The room that is free with the page upright and with the page sideways. The wheel uses only what both
+// have, so that its buttons keep their size when the browser turns the page.
+const pageRoom = {};
+function layoutController() {
+  const css = getComputedStyle(document.documentElement);
+  const [top, right, bottom, left] = ['top', 'right', 'bottom', 'left'].map(s => parseFloat(css.getPropertyValue(`--safe-${s}`)) || 0);
+  if (innerWidth > innerHeight) pageRoom.wide = { long: innerWidth - 2 * Math.max(left, right), short: innerHeight, edge: bottom };
+  else pageRoom.tall = { long: innerHeight - 2 * Math.max(top, bottom), short: innerWidth, edge: 0 };
+
+  const view = $('controller-view');
+  const wheel = tiltEnabled && tiltHold !== null && currentRoom?.gameId === 'kart';
+  const turn = wheel ? (tiltHold - pageAngle() + 360) % 360 : 0;
+  view.classList.toggle('wheel', wheel);
+  view.classList.toggle('sideways', wheel ? tiltHold % 180 !== 0 : matchMedia('(orientation: landscape) and (max-height: 520px)').matches);
+  for (const t of [90, 180, 270]) view.classList.toggle(`turn-${t}`, turn === t);
+  const rooms = Object.values(pageRoom);
+  view.style.setProperty('--long', `${Math.min(...rooms.map(r => r.long))}px`);
+  view.style.setProperty('--short', `${Math.min(...rooms.map(r => r.short))}px`);
+  view.style.setProperty('--edge', `${Math.max(10, ...rooms.map(r => r.edge))}px`);
+  const toastHome = wheel ? view : $('app'); // messages turn with the controls
+  if ($('toast').parentNode !== toastHome) toastHome.append($('toast'));
+}
+
+// Gentle around the centre, full steering at WHEEL_LOCK. Tuned with a simulated driver.
+function wheelSteer(turn) {
+  const dead = 2;
+  const x = Math.max(0, Math.min(1, (Math.abs(turn) - dead) / (WHEEL_LOCK[wheelFeel] - dead)));
+  return Math.sign(turn) * x ** 1.3;
+}
+
+function onDeviceOrientation(ev) {
+  if (!tiltEnabled || !currentRoom || ev.beta === null || ev.gamma === null) return;
+  tiltSeen = true;
+  // Which way is up, seen from the phone. Unlike the raw angles this has no jumps, however it is held.
+  const b = ev.beta / DEG;
+  const g = ev.gamma / DEG;
+  const up = [-Math.cos(b) * Math.sin(g), Math.sin(b), Math.cos(b) * Math.cos(g)];
 
   if (currentRoom.gameId === 'kart') {
-    const dead = 4;
-    const maxDeg = 28;
-    let steer = 0;
-    if (Math.abs(delta) > dead) {
-      steer = Math.max(-1, Math.min(1, (delta - Math.sign(delta) * dead) / (maxDeg - dead)));
-    }
-    const gauge = $('wheel-indicator');
-    if (gauge) gauge.style.left = `calc(${50 + steer * 42}% - 22px)`;
-    if (Math.abs(steer - lastSentVal) > 0.03) {
-      lastSentVal = steer;
-      lastSendAt = now;
-      ws.send(JSON.stringify({ type: 'input', steer: Number(steer.toFixed(3)) }));
-    }
-  } else if (currentRoom.gameId === 'pong') {
-    const norm = Math.max(0, Math.min(1, 0.5 + delta / 36));
-    if (Math.abs(norm - lastSentVal) > 0.008) {
-      lastSentVal = norm;
-      lastSendAt = now;
-      ws.send(JSON.stringify({ type: 'input', y: Number(norm.toFixed(4)) }));
-    }
+    latchWheel(up);
+    // Like a wheel: level is straight on. The last part keeps it calm when the phone lies almost flat.
+    const [right, top] = upInHold(up, tiltHold);
+    const steer = wheelSteer(-Math.atan2(right, Math.hypot(top, 0.6 * up[2])) * DEG);
+    $('wheel-indicator').style.left = `calc(${50 + steer * 42}% - 22px)`;
+    if (Math.abs(steer - (control.steer || 0)) > 0.015 || (!steer && control.steer)) setSteer(Number(steer.toFixed(3)));
+    return;
+  }
+  if (currentRoom.gameId !== 'pong') return;
+
+  let angle = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
+  if (angle % 180 === 0) {
+    // With the rotation lock on, the page stays upright even when the phone is held sideways.
+    // Between the two, as in a sharp turn, it stays as it was.
+    if (Math.abs(up[0]) > 0.6 && Math.abs(up[1]) < 0.25) angle = up[0] > 0 ? 90 : 270;
+    else if (tiltHold % 180 && !(Math.abs(up[1]) > 0.6 && Math.abs(up[0]) < 0.25)) angle = tiltHold;
+  }
+  if (angle !== tiltHold) { tiltHold = angle; tiltZero = null; }
+  const pitch = Math.atan2(upInHold(up, angle)[1], up[2]) * DEG;
+  const range = 15;
+  if (tiltZero === null) tiltZero = pitch;
+  let delta = ((pitch - tiltZero + 540) % 360) - 180;
+  // Past the end the centre follows, so that turning back answers at once.
+  if (Math.abs(delta) > range) { tiltZero += delta - Math.sign(delta) * range; delta = Math.sign(delta) * range; }
+  const y = Number((0.5 + delta / (range * 2)).toFixed(4));
+  if (Math.abs(y - (control.y ?? -1)) > 0.004) {
+    const track = $('pong-track');
+    const thumb = $('pong-thumb');
+    thumb.style.top = `${y * (track.clientHeight - (thumb.offsetHeight || 74))}px`;
+    setControl({ y });
   }
 }
 
 async function toggleTilt() {
   if (tiltEnabled) {
     stopTilt();
+    localStorage.setItem('tvgames_tilt', '0');
     toast('Tilt off');
     renderControllerState();
     return;
@@ -462,14 +596,19 @@ async function toggleTilt() {
       const res = await DeviceOrientationEvent.requestPermission();
       if (res !== 'granted') { toast('Motion permission denied'); return; }
     }
+    localStorage.setItem('tvgames_tilt', '1');
     tiltEnabled = true;
     tiltZero = null;
+    tiltHold = null;
+    tiltSeen = false;
+    clearTimeout(toggleTilt._t); // an earlier check must not judge this start
+    toggleTilt._t = setTimeout(() => { if (tiltEnabled && !tiltSeen) { stopTilt(); renderControllerState(); toast('Gyro unavailable'); } }, 1500);
     $('tilt-https-bar').hidden = true;
     if (!tiltBound) {
       window.addEventListener('deviceorientation', onDeviceOrientation);
       tiltBound = true;
     }
-    toast('Tilt steering on');
+    toast(currentRoom?.gameId === 'kart' ? 'Hold the phone like a steering wheel' : 'Tilt steering on');
     renderControllerState();
   } catch {
     toast('Gyro unavailable');
@@ -479,9 +618,9 @@ async function toggleTilt() {
 function stopTilt() {
   tiltEnabled = false;
   tiltZero = null;
-  if (ws?.readyState === 1 && currentRoom?.gameId === 'kart') {
-    ws.send(JSON.stringify({ type: 'input', steer: 0 }));
-  }
+  tiltHold = null;
+  layoutController();
+  if (currentRoom?.gameId === 'kart') setSteer(0);
 }
 
 async function copyShareLink() {
@@ -503,31 +642,51 @@ function bindPongTrack() {
     const rect = track.getBoundingClientRect();
     const norm = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
     thumb.style.top = `${norm * (rect.height - (thumb.offsetHeight || 74))}px`;
-    const now = performance.now();
-    if (Math.abs(norm - lastSentVal) > 0.004 && now - lastSendAt >= 14) {
-      lastSentVal = norm; lastSendAt = now;
-      if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'input', y: Number(norm.toFixed(4)) }));
-    }
+    setControl({ y: Number(norm.toFixed(4)) });
   };
   track.addEventListener('pointerdown', e => { e.preventDefault(); activePointer = e.pointerId; track.setPointerCapture?.(e.pointerId); updateFromClientY(e.clientY); });
   track.addEventListener('pointermove', e => { if (activePointer !== e.pointerId) return; e.preventDefault(); updateFromClientY(e.clientY); });
   const end = e => { if (activePointer === e.pointerId) activePointer = null; };
   track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end);
 
-  const bindHold = (id, payloadOn, payloadOff) => {
+  const bindHold = (id, on, off) => {
     const btn = $(id);
-    const start = e => { e.preventDefault(); btn.classList.add('pressed'); if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'input', ...payloadOn })); };
-    const stop = e => { e.preventDefault(); btn.classList.remove('pressed'); if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'input', ...payloadOff })); };
+    let down = false;
+    const start = e => { e.preventDefault(); down = true; btn.classList.add('pressed'); on(); };
+    const stop = e => { e.preventDefault(); if (!down) return; down = false; btn.classList.remove('pressed'); off(); };
     btn.addEventListener('pointerdown', start); btn.addEventListener('pointerup', stop); btn.addEventListener('pointercancel', stop); btn.addEventListener('pointerleave', stop);
   };
-  bindHold('btn-pong-up', { dir: -1 }, { dir: 0 });
-  bindHold('btn-pong-down', { dir: 1 }, { dir: 0 });
-  bindHold('btn-kart-left', { steer: -1 }, { steer: 0 });
-  bindHold('btn-kart-right', { steer: 1 }, { steer: 0 });
-  bindHold('btn-kart-brake', { brake: true }, { brake: false });
+  bindHold('btn-pong-up', () => setControl({ dir: -1 }), () => setControl({ dir: 0 }));
+  bindHold('btn-pong-down', () => setControl({ dir: 1 }), () => setControl({ dir: 0 }));
+  const brake = on => setControl({ steer: control.steer || 0, brake: on });
+  bindHold('btn-kart-brake', () => brake(true), () => brake(false));
 }
 
-$('btn-kart-item').onclick = () => {
+// The thumb can slide from one arrow to the other, and the newest finger decides.
+function bindSteering() {
+  const row = $('kart-steer-row');
+  const fingers = new Map();
+  const update = () => {
+    const steer = [...fingers.values()].pop() || 0;
+    $('btn-kart-left').classList.toggle('pressed', steer < 0);
+    $('btn-kart-right').classList.toggle('pressed', steer > 0);
+    setSteer(steer);
+  };
+  const put = e => {
+    const side = e.clientX < innerWidth / 2 ? -1 : 1;
+    if (fingers.get(e.pointerId) === side) return;
+    fingers.set(e.pointerId, side);
+    update();
+  };
+  row.addEventListener('pointerdown', e => { e.preventDefault(); row.setPointerCapture?.(e.pointerId); put(e); });
+  row.addEventListener('pointermove', e => { if (fingers.has(e.pointerId)) put(e); });
+  const lift = e => { if (fingers.delete(e.pointerId)) update(); };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) row.addEventListener(type, lift);
+}
+
+// On touch, not on click: iPhones skip the click while another finger is steering.
+$('btn-kart-item').onpointerdown = e => {
+  e.preventDefault();
   if (ws?.readyState === 1) ws.send(JSON.stringify({ type: 'input', useItem: true }));
   if (navigator.vibrate) navigator.vibrate(15);
 };
@@ -545,22 +704,43 @@ $('p-dock-play').onclick = playAction;
 $('btn-leave-room').onclick = leaveController;
 $('btn-ctrl-share').onclick = copyShareLink;
 $('btn-toggle-tilt').onclick = toggleTilt;
+$('controller-view').addEventListener('click', e => {
+  if (wantsTilt() && !e.target.closest('#btn-toggle-tilt, #btn-leave-room')) toggleTilt();
+}, true);
+$('btn-wheel-feel').onclick = () => {
+  const feels = Object.keys(WHEEL_LOCK);
+  wheelFeel = feels[(feels.indexOf(wheelFeel) + 1) % feels.length];
+  localStorage.setItem('tvgames_wheel', wheelFeel);
+  renderControllerState();
+};
+addEventListener('resize', () => { layoutController(); if (currentRoom) tellFrameRate(); });
+addEventListener('orientationchange', () => { layoutController(); setTimeout(layoutController, 400); }); // the safe areas can settle late
+screen.orientation?.addEventListener?.('change', layoutController);
 $('btn-toggle-mirror').onclick = () => {
   mirrorEnabled = !mirrorEnabled;
   localStorage.setItem('tvgames_mirror', mirrorEnabled ? '1' : '0');
   renderControllerState();
+  tellFrameRate();
 };
 $('btn-ctrl-primary').onclick = () => {
-  if (!ws || ws.readyState !== 1) return;
-  const phase = currentSnapshot?.phase;
-  const action = (phase === 'playing' || phase === 'paused') ? 'pause' : 'start';
+  const action = primaryAction();
+  if (!action || !ws || ws.readyState !== 1) return;
   ws.send(JSON.stringify({ type: 'room:action', action }));
 };
+
+// The round button starts, pauses or goes on to the next round. It never restarts a match in progress.
+function primaryAction() {
+  const phase = currentSnapshot?.phase;
+  if (phase === 'lobby' || phase === 'gameover') return 'start';
+  if (phase === 'roundEnd') return 'pause'; // the rooms read this as "next round"
+  if (['pong', 'kart'].includes(currentRoom?.gameId) && ['playing', 'paused'].includes(phase)) return 'pause';
+  return null;
+}
 
 function raf(now) {
   const dt = Math.min(0.05, Math.max(0.004, (now - lastFrame) / 1000));
   lastFrame = now;
-  if (currentRoom && mirrorEnabled && renderer && currentSnapshot) renderer.draw(currentSnapshot, dt);
+  if (currentRoom && renderer && currentSnapshot && mirrorShown()) renderer.draw(currentSnapshot, dt);
   requestAnimationFrame(raf);
 }
 requestAnimationFrame(raf);
@@ -569,7 +749,10 @@ function connect() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(`${proto}//${location.host}${basePrefix}/ws`);
 
+  let wasOpen = false;
   ws.onopen = () => {
+    wasOpen = true;
+    controlSeq = 0;
     $('conn-dot').classList.add('online');
     $('conn-label').textContent = 'Live';
     ws.send(JSON.stringify({ type: 'hello', role: 'phone' }));
@@ -600,6 +783,12 @@ function connect() {
       currentSnapshot = msg.snapshot;
       ensureMirrorRenderer(currentRoom.gameId);
       renderControllerState();
+      if (msg.type === 'phone:joined') {
+        keepAwake(true);
+        tellFrameRate();
+        // iPhones ask for permission, which needs a tap; others can switch tilting on again at once.
+        if (wantsTilt() && !DeviceOrientationEvent.requestPermission) toggleTilt();
+      }
       return;
     }
     if (msg.type === 'game:frame') {
@@ -617,7 +806,12 @@ function connect() {
       } else if (['wordle', 'impostor', 'globle'].includes(currentRoom?.gameId)) {
         $('ctrl-score').textContent = (currentRoom.gameId === 'wordle' || currentRoom.gameId === 'globle') ? `R${currentSnapshot.round || 1} · ${currentSnapshot.timeLeft || 0}s` : `${currentSnapshot.timeLeft || 0}s`;
       }
-      if (prevPhase !== currentSnapshot?.phase) renderControllerState();
+      if (prevPhase !== currentSnapshot?.phase) {
+        setPeek(false);
+        if (currentSnapshot.phase !== 'voting') votedFor = null;
+        if (currentSnapshot.phase === 'playing') wordleDraft = '';
+        renderControllerState();
+      }
       return;
     }
     if (msg.type === 'error') toast(msg.message || 'Error');
@@ -626,7 +820,7 @@ function connect() {
   ws.onclose = () => {
     $('conn-dot').classList.remove('online');
     $('conn-label').textContent = 'Offline';
-    setTimeout(connect, 1800);
+    setTimeout(connect, wasOpen ? 250 : 1800);
   };
   ws.onerror = () => ws.close();
 }
@@ -636,6 +830,8 @@ async function init() {
   const urlRoom = new URLSearchParams(location.search).get('room');
   if (urlRoom) $('room-code-input').value = urlRoom.toUpperCase();
   bindPongTrack();
+  bindSteering();
+  layoutController();
   try {
     const [infoRes, catRes] = await Promise.all([fetch(api('/api/info')), fetch(api('/api/catalog'))]);
     if (infoRes.ok) serverInfo = await infoRes.json();

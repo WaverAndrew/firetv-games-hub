@@ -49,7 +49,7 @@ class GameRoom {
   }
 
   getActivePlayers() {
-    return Array.from(this.players.values()).filter(p => p.connected);
+    return Array.from(this.players.values()).filter(p => p.connected || p.away);
   }
 
   getPlayerSummary() {
@@ -99,6 +99,7 @@ class GameRoom {
       player.name = cleanName;
       player.ws = ws;
       player.connected = true;
+      player.away = false;
       player.lastSeen = Date.now();
     } else {
       const color = PLAYER_COLORS[this.getActivePlayers().length % PLAYER_COLORS.length];
@@ -121,10 +122,28 @@ class GameRoom {
     return { player };
   }
 
+  // The phone dropped out (Wi-Fi, a call, a locked screen). Its seat, score and kart are kept for a
+  // while so that the player can carry on.
+  dropPlayer(playerId, ws) {
+    const p = this.players.get(playerId);
+    if (!p || p.ws !== ws) return; // already back on a newer connection
+    this.engine?.handleInput?.(playerId, { steer: 0, brake: false, dir: 0 });
+    p.connected = false;
+    p.away = true;
+    p.ws = null;
+    const since = p.lastSeen = Date.now();
+    setTimeout(() => {
+      if (this.players.get(playerId) === p && p.away && p.lastSeen === since) this.leavePlayer(playerId);
+    }, 20_000).unref?.();
+    this.syncEnginePlayers();
+    this.broadcastRoomState();
+  }
+
   leavePlayer(playerId) {
     const p = this.players.get(playerId);
     if (!p) return;
     p.connected = false;
+    p.away = false;
     p.ws = null;
     p.lastSeen = Date.now();
     setTimeout(() => {
@@ -181,7 +200,9 @@ class GameRoom {
     const tick = () => {
       if (!this.engine) return;
       const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTick) / 1000));
+      const intervalMs = Math.max(16, Math.round(1000 / (this.engine.tickRate || 60)));
+      // The limit absorbs hiccups. It must stay above the normal tick, or the clock of a slow game runs slow.
+      const dt = Math.min(Math.max(0.05, intervalMs * 2 / 1000), Math.max(0.001, (now - this.lastTick) / 1000));
       this.lastTick = now;
 
       const activePhase = ['countdown', 'playing', 'roundEnd', 'clues', 'voting'].includes(this.engine.phase);
@@ -190,7 +211,6 @@ class GameRoom {
         this.broadcastFrame();
       }
 
-      const intervalMs = Math.max(16, Math.round(1000 / (this.engine.tickRate || 60)));
       this.timer = setTimeout(tick, intervalMs);
     };
     this.timer = setTimeout(tick, 16);
@@ -278,7 +298,7 @@ export class RoomManager {
     this.phoneClients = new Set();
     this.activeTvRoomCode = null;
     this.cleanupTimer = setInterval(() => this.cleanupIdle(), 30_000);
-    this.cleanupTimer.unref();
+    this.cleanupTimer.unref?.();
   }
 
   cleanupIdle() {
@@ -502,7 +522,7 @@ export class RoomManager {
         this.broadcastHubState();
       } else {
         this.phoneClients.delete(ws);
-        if (ws._room && ws._playerId) ws._room.leavePlayer(ws._playerId);
+        if (ws._room && ws._playerId) ws._room.dropPlayer(ws._playerId, ws);
       }
     });
 

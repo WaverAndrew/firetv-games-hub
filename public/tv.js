@@ -508,8 +508,33 @@ function handleTvKey(key) {
   const els = getFocusableElements();
   if (!els.length) return;
   if (['OK', 'Enter', ' '].includes(key)) { handleElementActivate(els[focusIdx]); return; }
-  if (['RIGHT', 'ArrowRight', 'DOWN', 'ArrowDown'].includes(key)) applyFocus((focusIdx + 1) % els.length);
-  else if (['LEFT', 'ArrowLeft', 'UP', 'ArrowUp'].includes(key)) applyFocus((focusIdx - 1 + els.length) % els.length);
+  const dir = key.replace('Arrow', '').toUpperCase();
+  if (['LEFT', 'RIGHT', 'UP', 'DOWN'].includes(dir)) applyFocus(nextFocus(els, focusIdx, dir));
+}
+
+// Moves the way the screen looks: left/right along the row, up/down to the closest item of the next row.
+function nextFocus(els, from, dir) {
+  const spots = els.map(el => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
+  });
+  const here = spots[from];
+  if (!here) return 0;
+  const sameRow = (a, b) => Math.abs(a.y - b.y) < (a.h + b.h) / 4;
+  const sign = dir === 'RIGHT' || dir === 'DOWN' ? 1 : -1;
+  const closest = (list, distance) => list.reduce((best, i) => (best < 0 || distance(spots[i]) < distance(spots[best]) ? i : best), -1);
+  const others = spots.map((_, i) => i).filter(i => i !== from);
+  let found;
+  if (dir === 'LEFT' || dir === 'RIGHT') {
+    found = closest(others.filter(i => sameRow(spots[i], here) && (spots[i].x - here.x) * sign > 0), p => Math.abs(p.x - here.x));
+  } else {
+    const ahead = others.filter(i => !sameRow(spots[i], here) && (spots[i].y - here.y) * sign > 0);
+    const row = closest(ahead, p => Math.abs(p.y - here.y));
+    const inRow = row < 0 ? [] : ahead.filter(i => sameRow(spots[i], spots[row]));
+    const play = inRow.find(i => els[i].classList.contains('dock-primary')); // the bottom bar starts at Play
+    found = play ?? closest(inRow, p => Math.abs(p.x - here.x));
+  }
+  return found < 0 ? from : found;
 }
 
 function sendLocalInput(activePayload, resetPayload) {
@@ -529,6 +554,7 @@ window.addEventListener('keydown', e => {
 function raf(now) {
   const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTime) / 1000));
   lastFrameTime = now;
+  if (renderer instanceof Connect4Renderer) renderer.cursorCol = c4Cursor;
   if (viewMode === 'stage' && renderer && currentSnapshot) renderer.draw(currentSnapshot, dt);
   requestAnimationFrame(raf);
 }

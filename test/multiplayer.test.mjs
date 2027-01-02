@@ -4,10 +4,14 @@ import https from 'node:https';
 import WebSocket from 'ws';
 import { borderDistanceKm, findCountry } from '../src/engines/globle.mjs';
 
-const LAN = 'http://192.168.0.99:8099';
-const LAN_HTTPS = 'https://192.168.0.99:8450';
-const TS_HTTPS = 'https://home-pi-1.tailef077e.ts.net:8449';
-const TS_IP = 'http://100.93.193.84:8099';
+// By default the tests use the server on this computer (npm start in another terminal).
+// To test the one on the Raspberry Pi: LAN=http://<PI_LAN_IP>:8099 npm test
+// The HTTPS and Tailscale addresses are only tested when they are given.
+const LAN = process.env.LAN || 'http://127.0.0.1:8099';
+const LAN_HTTPS = process.env.LAN_HTTPS || '';
+const TS_HTTPS = process.env.TS_HTTPS || '';
+const TS_IP = process.env.TS_IP || '';
+const wsUrl = base => `${base.replace(/^http/, 'ws')}/ws`;
 
 function openWs(url, opts = {}) {
   return new Promise((resolve, reject) => {
@@ -59,26 +63,26 @@ test('catalog has all 6 games and install/uninstall works', async () => {
   if (wasInstalled) await fetch(`${LAN}/api/games/connect4/install`, { method: 'POST' });
 });
 
-test('LAN HTTP, LAN HTTPS (for Gyro), /cert, and Tailscale endpoints all work', async () => {
-  for (const base of [LAN, TS_IP, TS_HTTPS]) {
+test('Web pages are served, over LAN HTTPS and Tailscale too when configured', async () => {
+  for (const base of [LAN, TS_IP, TS_HTTPS].filter(Boolean)) {
     const r = await fetch(`${base}/`);
     assert.equal(r.status, 200);
     const font = await fetch(`${base}/fonts/Outfit.ttf`);
     assert.equal(font.status, 200);
   }
+});
+
+test('The LAN certificate and HTTPS work (for Gyro)', { skip: !LAN_HTTPS && 'set LAN_HTTPS to test this' }, async () => {
   const certRes = await fetch(`${LAN}/cert`);
   assert.equal(certRes.status, 200);
-  const pem = await certRes.text();
-  assert.match(pem, /BEGIN CERTIFICATE/);
-
-  const httpsStatus = await httpsGetStatus(`${LAN_HTTPS}/api/health`);
-  assert.equal(httpsStatus, 200);
+  assert.match(await certRes.text(), /BEGIN CERTIFICATE/);
+  assert.equal(await httpsGetStatus(`${LAN_HTTPS}/api/health`), 200);
 });
 
 test('Pong + Kart live multiplayer over LAN + LAN HTTPS WSS + Tailscale', async () => {
-  const tv = await openWs('ws://192.168.0.99:8099/ws');
-  const p1 = await openWs('wss://192.168.0.99:8450/ws', { rejectUnauthorized: false });
-  const p2 = await openWs('ws://100.93.193.84:8099/ws');
+  const tv = await openWs(wsUrl(LAN));
+  const p1 = await openWs(wsUrl(LAN_HTTPS || LAN), { rejectUnauthorized: false });
+  const p2 = await openWs(wsUrl(TS_IP || LAN));
   try {
     tv.send(JSON.stringify({ type: 'hello', role: 'tv' }));
     p1.send(JSON.stringify({ type: 'hello', role: 'phone' }));
@@ -110,8 +114,8 @@ test('Wordle keeps letters private on TV while showing player own letters on pho
   const wordleWasInstalled = cat.games.find(g => g.id === 'wordle')?.installed;
   if (!wordleWasInstalled) await fetch(`${LAN}/api/games/wordle/install`, { method: 'POST' });
 
-  const tv = await openWs('ws://192.168.0.99:8099/ws');
-  const p1 = await openWs('ws://192.168.0.99:8099/ws');
+  const tv = await openWs(wsUrl(LAN));
+  const p1 = await openWs(wsUrl(LAN));
   try {
     tv.send(JSON.stringify({ type: 'hello', role: 'tv' }));
     p1.send(JSON.stringify({ type: 'hello', role: 'phone' }));
@@ -146,9 +150,9 @@ test('Connect 4 & Impostor engines work end-to-end', async () => {
   await fetch(`${LAN}/api/games/connect4/install`, { method: 'POST' });
   await fetch(`${LAN}/api/games/impostor/install`, { method: 'POST' });
 
-  const tv = await openWs('ws://192.168.0.99:8099/ws');
-  const p1 = await openWs('ws://192.168.0.99:8099/ws');
-  const p2 = await openWs('ws://192.168.0.99:8099/ws');
+  const tv = await openWs(wsUrl(LAN));
+  const p1 = await openWs(wsUrl(LAN));
+  const p2 = await openWs(wsUrl(LAN));
   try {
     tv.send(JSON.stringify({ type: 'hello', role: 'tv' }));
     p1.send(JSON.stringify({ type: 'hello', role: 'phone' }));
@@ -201,9 +205,9 @@ test('Globle & Worldle mode calculate real border-to-border distance, compass ar
   const world = await (await fetch(`${LAN}/data/world-countries.json`)).json();
   assert.ok(world.length >= 150);
 
-  const tv = await openWs('ws://192.168.0.99:8099/ws');
-  const p1 = await openWs('ws://192.168.0.99:8099/ws');
-  const p2 = await openWs('ws://100.93.193.84:8099/ws');
+  const tv = await openWs(wsUrl(LAN));
+  const p1 = await openWs(wsUrl(LAN));
+  const p2 = await openWs(wsUrl(TS_IP || LAN));
   try {
     tv.send(JSON.stringify({ type: 'hello', role: 'tv' }));
     p1.send(JSON.stringify({ type: 'hello', role: 'phone' }));

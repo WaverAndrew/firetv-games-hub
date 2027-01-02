@@ -134,7 +134,7 @@ export class KartEngine {
     humans.forEach((p, idx) => {
       p.slot = idx;
       p.color = KART_STYLES[idx].color;
-      slots.push({ id: p.id, name: p.name, isAi: false, slot: idx });
+      slots.push({ id: p.id, name: p.name, isAi: false, away: Boolean(p.away), slot: idx });
     });
     if (slots.length === 0) {
       slots.push({ id: 'tv-local', name: 'TV', isAi: false, slot: 0 });
@@ -157,6 +157,7 @@ export class KartEngine {
       if (existing) {
         existing.name = s.name;
         existing.isAi = s.isAi;
+        existing.away = s.away;
         existing.slot = idx;
         existing.color = KART_STYLES[idx].color;
       } else {
@@ -310,7 +311,7 @@ export class KartEngine {
       }
 
       // AI steering
-      if (k.isAi || k.finished) {
+      if (k.isAi || k.finished || k.away) { // drives itself while its phone is reconnecting
         const targetIdx = (k.splineIdx + 9) % n;
         const tp = this.spline[targetIdx];
         const nextTp = this.spline[(targetIdx + 2) % n];

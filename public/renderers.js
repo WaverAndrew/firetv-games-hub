@@ -518,6 +518,17 @@ export class Connect4Renderer {
       ctx.fillText(String(c + 1), bx + 18 + (c + 0.5) * cell, by - 16);
     }
 
+    // Column selector for TV remote play (phones pick columns on their own screen)
+    if (this.cursorCol != null && snap.phase === 'playing' && snap.turn === 1 && p1?.name === 'TV') {
+      const cx = bx + 18 + (this.cursorCol + 0.5) * cell;
+      ctx.fillStyle = 'rgba(255,77,26,0.16)';
+      roundRect(ctx, cx - cell / 2 + 2, by + 8, cell - 4, bh - 16, 28); ctx.fill();
+      ctx.fillStyle = PRIMARY;
+      ctx.beginPath(); ctx.arc(cx, by - 16, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = WHITE;
+      ctx.fillText(String(this.cursorCol + 1), cx, by - 16);
+    }
+
     const winSet = new Set((snap.winCells || []).map(([r, c]) => `${r},${c}`));
     for (let r = 0; r < 6; r++) {
       for (let c = 0; c < 7; c++) {
