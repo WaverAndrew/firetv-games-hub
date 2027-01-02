@@ -2,29 +2,32 @@
 
 Minimal arcade multiplayer games on the TV, with your phones as controllers. It runs on **Amazon Fire TV** and on **Samsung TVs**, from the same games.
 
-## Which version do I need?
+## Two TVs, the same games
 
 | | Fire TV | Samsung TV |
 |---|---|---|
+| **Folder** | [`firetv/`](firetv/README.md) | [`samsung/`](samsung/README.md) |
+| **Home menu** | Glass Launcher, with a Games button added to it | Its own menu, *My Home*, with apps, weather and games |
 | **Where the games run** | On a Raspberry Pi or computer at home | On the TV itself, no server |
 | **What you install** | The server and a small Android app | One Tizen app |
-| **Home menu** | A Games pill in Glass Launcher | Its own menu, *My Home* |
 | **Friends from far away** | Yes, with Tailscale | No, same room |
-| **Start here** | [Fire TV: quick start](#fire-tv-quick-start) | [`samsung/README.md`](samsung/README.md) |
 
 ## What is where
 
-| Folder | Used by | What it is |
-|---|---|---|
-| `src/engines/`, `src/rooms.mjs` | both | Rules of the games, players and rooms |
-| `public/` | both | TV screens, phone controller, drawings, sounds |
-| `catalog/` | both | Name and number of players of each game |
-| `test/` | both | Automatic tests |
-| `src/server.mjs`, `tv-games.service` | Fire TV | The server |
-| `android/`, `launcher-patch/` | Fire TV | The Fire TV app and the pill in the launcher |
-| `samsung/` | Samsung | Everything that only the Samsung TV needs |
+```
+firetv/        only Fire TV: the app and the launcher button
+samsung/       only Samsung: the home menu and the app
 
-**Changing a game?** Edit `src/engines/` and `public/`: both versions get it. Samsung uses its own build, so run `samsung/build.sh` again.
+src/engines/   shared: rules of the games
+src/rooms.mjs  shared: players and rooms
+public/        shared: TV screens, phone controller, drawings, sounds
+catalog/       shared: name and number of players of each game
+test/          shared: automatic tests
+
+src/server.mjs, tv-games.service   the server, used by Fire TV
+```
+
+**The games exist only once.** Change them in `src/engines/` and `public/`, and both TVs get the change: on Fire TV restart the server, on Samsung run `samsung/build.sh` and `samsung/deploy.sh` again.
 
 ---
 
@@ -74,8 +77,8 @@ Built with a strict 3-color design system (**Black `#0A0A0C`**, **White `#FFFFFF
 
 ## Architecture of the Fire TV version
 
-- **Fire TV App (`android/`)** — Lightweight native Android TV wrapper (`com.pi.tvgames`) running hardware-accelerated Chromium WebView fullscreen with `FLAG_KEEP_SCREEN_ON` and direct Fire TV D-pad remote key forwarding.
-- **Glass Launcher Integration (`launcher-patch/GamesPillHelper.java`)** — Adds a native `Games` pill directly to the top bar of `com.ivantrj.glasslauncher` without modifying existing dock apps or `HomeButtonService`.
+- **Fire TV App (`firetv/app/`)** — Lightweight native Android TV wrapper (`com.pi.tvgames`) running hardware-accelerated Chromium WebView fullscreen with `FLAG_KEEP_SCREEN_ON` and direct Fire TV D-pad remote key forwarding.
+- **Glass Launcher Integration (`firetv/launcher-patch/GamesPillHelper.java`)** — Adds a native `Games` pill directly to the top bar of `com.ivantrj.glasslauncher` without modifying existing dock apps or `HomeButtonService`.
 - **Multiplayer Server (`src/`)** — Node.js + `ws` authoritative game engines (`pong.mjs`, `kart.mjs`, `wordle.mjs`, `connect4.mjs`, `impostor.mjs`, `globle.mjs`), room manager with private per-player snapshots, offline SVG QR generator, and persistent install catalog (`catalog/*/manifest.json`).
 - **Phone Controller (`public/phone.*`)** — Zero-install web controller for iOS Safari & Android Chrome:
   - **Home Wi-Fi (LAN) — No VPN required:** `http://<PI_LAN_IP>:8099/`
@@ -117,7 +120,7 @@ iOS Safari requires HTTPS to access `DeviceOrientationEvent` (gyroscope):
 ### Build Fire TV APK
 
 ```bash
-cd android
+cd firetv/app
 ./build.sh
 # Install via ADB:
 adb install -r build/TVGames.apk
