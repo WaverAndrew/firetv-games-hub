@@ -94,3 +94,11 @@ cd android
 # Install via ADB:
 adb install -r build/TVGames.apk
 ```
+
+---
+
+## Contributors
+
+- [Andrea Bonarrigo](https://github.com/WaverAndrew) (`@WaverAndrew`)
+- [Daniele Gilardoni](https://github.com/DaniGilardoni) (`@DaniGilardoni`)
+- [Dario Moscatello](https://github.com/DarioMoscatello) (`@DarioMoscatello`)
