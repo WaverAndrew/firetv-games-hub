@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customize my TV</title>
+  <style>
+    @font-face { font-family: Outfit; src: url(fonts/Outfit.ttf) format("truetype"); font-weight: 100 900; }
+    * { box-sizing: border-box; } body { margin: 0; padding: 24px 18px 60px; background: #0a0a0c; color: #fff; font: 400 17px Outfit, sans-serif; max-width: 620px; margin: auto; }
+    h1 { font-weight: 300; font-size: 32px; margin: 0 0 4px; } h2 { font-size: 16px; font-weight: 500; color: #aaa; margin: 30px 0 10px; }
+    #status { color: #ff8a66; } fieldset { border: 0; padding: 0; margin: 0; } fieldset:disabled { opacity: .4; }
+    input[type=text] { width: 100%; padding: 14px 16px; border-radius: 16px; border: 1px solid #333; background: #17171b; color: #fff; font: inherit; }
+    button, label.btn { display: inline-block; padding: 11px 16px; border-radius: 999px; border: 0; background: #26262c; color: #fff; font: inherit; cursor: pointer; }
+    .main { background: #ff4d1a; } .on { background: #fff; color: #000; } .wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+    .line { display: flex; gap: 8px; margin-bottom: 8px; } .app { display: flex; align-items: center; gap: 6px; padding: 10px 0; border-bottom: 1px solid #222; } .app span { flex: 1; } .app button, .app label.btn { padding: 9px 12px; }
+    .hint { color: #888; margin: 0 0 6px; font-size: 15px; }
+    .off span { opacity: .4; text-decoration: line-through; } input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  </style>
+</head>
+<body>
+  <h1 data-t="title"></h1>
+  <div id="status" role="status"></div>
+  <fieldset id="form" disabled>
+    <h2 data-t="background"></h2>
+    <div class="wrap" id="bgs"></div>
+    <p><label class="btn main"><span data-t="choosePhoto"></span><input type="file" accept="image/*" id="bg-file"></label></p>
+    <h2 data-t="name"></h2>
+    <div class="line"><input type="text" id="name" maxlength="24"><button id="save-name" data-t="save"></button></div>
+    <h2 data-t="city"></h2>
+    <div class="line"><input type="text" id="city"><button id="find-city" data-t="find"></button></div>
+    <div class="wrap" id="cities"></div>
+    <h2 data-t="language"></h2>
+    <div class="wrap" id="langs"></div>
+    <h2 data-t="order"></h2>
+    <div class="wrap" id="sorts"></div>
+    <h2 data-t="apps"></h2>
+    <p class="hint" data-t="moveHint"></p>
+    <div id="apps"></div>
+  </fieldset>
+  <script src="setup.js"></script>
+</body>
+</html>

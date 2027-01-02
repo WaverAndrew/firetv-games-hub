@@ -11,3 +11,4 @@ android/res/drawable-xhdpi/
 *.csr
 *.srl
 .DS_Store
+samsung/build/

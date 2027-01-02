@@ -1,6 +1,32 @@
-# Fire TV Games Hub
+# TV Games Hub
 
-A minimal arcade multiplayer **Games Hub** for Amazon Fire TV + phones over **local Wi-Fi (LAN)** and **Tailscale VPN** — backed by a 60Hz Node.js WebSocket server on Raspberry Pi.
+Minimal arcade multiplayer games on the TV, with your phones as controllers. It runs on **Amazon Fire TV** and on **Samsung TVs**, from the same games.
+
+## Which version do I need?
+
+| | Fire TV | Samsung TV |
+|---|---|---|
+| **Where the games run** | On a Raspberry Pi or computer at home | On the TV itself, no server |
+| **What you install** | The server and a small Android app | One Tizen app |
+| **Home menu** | A Games pill in Glass Launcher | Its own menu, *My Home* |
+| **Friends from far away** | Yes, with Tailscale | No, same room |
+| **Start here** | [Fire TV: quick start](#fire-tv-quick-start) | [`samsung/README.md`](samsung/README.md) |
+
+## What is where
+
+| Folder | Used by | What it is |
+|---|---|---|
+| `src/engines/`, `src/rooms.mjs` | both | Rules of the games, players and rooms |
+| `public/` | both | TV screens, phone controller, drawings, sounds |
+| `catalog/` | both | Name and number of players of each game |
+| `test/` | both | Automatic tests |
+| `src/server.mjs`, `tv-games.service` | Fire TV | The server |
+| `android/`, `launcher-patch/` | Fire TV | The Fire TV app and the pill in the launcher |
+| `samsung/` | Samsung | Everything that only the Samsung TV needs |
+
+**Changing a game?** Edit `src/engines/` and `public/`: both versions get it. Samsung uses its own build, so run `samsung/build.sh` again.
+
+---
 
 Built with a strict 3-color design system (**Black `#0A0A0C`**, **White `#FFFFFF`**, **Electric Vermilion `#FF4D1A`**), a single geometric typeface (**Outfit**), pill-only controls, zero divider lines, and a floating white rounded bottom bar with a raised center action button on both the TV and phone.
 
@@ -46,11 +72,11 @@ Built with a strict 3-color design system (**Black `#0A0A0C`**, **White `#FFFFFF
 
 ---
 
-## Architecture
+## Architecture of the Fire TV version
 
 - **Fire TV App (`android/`)** — Lightweight native Android TV wrapper (`com.pi.tvgames`) running hardware-accelerated Chromium WebView fullscreen with `FLAG_KEEP_SCREEN_ON` and direct Fire TV D-pad remote key forwarding.
 - **Glass Launcher Integration (`launcher-patch/GamesPillHelper.java`)** — Adds a native `Games` pill directly to the top bar of `com.ivantrj.glasslauncher` without modifying existing dock apps or `HomeButtonService`.
-- **Multiplayer Server (`src/`)** — Node.js + `ws` authoritative game engines (`pong.mjs`, `kart.mjs`, `wordle.mjs`, `connect4.mjs`, `impostor.mjs`), room manager with private per-player snapshots, offline SVG QR generator, and persistent install catalog (`catalog/*/manifest.json`).
+- **Multiplayer Server (`src/`)** — Node.js + `ws` authoritative game engines (`pong.mjs`, `kart.mjs`, `wordle.mjs`, `connect4.mjs`, `impostor.mjs`, `globle.mjs`), room manager with private per-player snapshots, offline SVG QR generator, and persistent install catalog (`catalog/*/manifest.json`).
 - **Phone Controller (`public/phone.*`)** — Zero-install web controller for iOS Safari & Android Chrome:
   - **Home Wi-Fi (LAN) — No VPN required:** `http://<PI_LAN_IP>:8099/`
   - **LAN HTTPS (for Wi-Fi Gyroscope Tilt Steering):** `https://<PI_LAN_IP>:8450/` (auto-generated local CA downloadable at `/cert`)
@@ -58,17 +84,19 @@ Built with a strict 3-color design system (**Black `#0A0A0C`**, **White `#FFFFFF
 
 ---
 
-## Quick Start
+## Fire TV: quick start
 
 ```bash
 npm install
 npm start
 ```
 
-Run tests:
+Run tests, with the server running in another terminal:
 
 ```bash
 npm test
+# or against the Raspberry Pi:
+LAN=http://<PI_LAN_IP>:8099 npm test
 ```
 
 ### Systemd Service (Raspberry Pi)

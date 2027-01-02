@@ -1,0 +1,23 @@
+/* Everything is built in, so there is no store, server status or server address. */
+.status-pill, #dock-install, .addr-pills { display: none !important; }
+/* Without internet phones cannot join; the remote still works. */
+.no-phones .qr-panel { display: none !important; }
+/* Large enough to scan from the sofa. */
+.qr-white { width: 200px !important; height: 200px !important; }
+.lobby-grid { grid-template-columns: 1.3fr 1fr !important; }
+.no-phones .lobby-grid { grid-template-columns: 1fr !important; }
+
+/* fit.mjs zooms the page, so sizes here are for a 960x540 screen. */
+.app { width: 100%; height: 100%; }
+#game-canvas { max-width: calc((100vh / var(--fit, 1) - 64px) * 1.6667); }
+/* Readable from the sofa. */
+.games-row.grid6 .hero-name { font-size: 19px; }
+.games-row.grid6 .pill-btn { font-size: 15px; padding: 9px 18px; }
+.pill-chip { font-size: 13px; padding: 5px 13px; }
+.hero-left { flex-direction: row; align-items: center; gap: 10px; }
+.hud-chip, .setting-pill, .toast { font-size: 14px; }
+.player-pill { font-size: 15px; }
+.player-pill .slot-tag, .dock-item span { font-size: 12px; }
+.modal-pill-card .pill-btn { font-size: 16px; }
+/* The usual orange ring cannot be seen on an orange button. */
+.pill-btn.focused { background: var(--white); color: var(--black); box-shadow: 0 0 0 3px var(--primary) !important; }
